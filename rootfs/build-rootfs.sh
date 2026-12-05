@@ -62,6 +62,9 @@ apt-get update
 # 用包清单安装（去掉注释/空行）
 grep -vE "^\s*#|^\s*$" /tmp/packages.txt | xargs apt-get install -y --no-install-recommends
 
+# 升级到 Debian 13 当前最新 point release（镜像上的最新包）
+apt-get -y full-upgrade
+
 # 禁掉构建期 initramfs 自动生成（boot.img 用固定 initrd）
 mkdir -p /etc/initramfs-tools
 echo "update_initramfs=no" > /etc/initramfs-tools/update-initramfs.conf
@@ -91,6 +94,14 @@ for s in ssh NetworkManager ModemManager dhcpcd wpa_supplicant qrtr-ns rmtfs \
          ufi-ssh-keygen serial-getty@ttyMSM0; do
   systemctl enable "$s" >/dev/null 2>&1 || true
 done
+
+# 记录镜像版本信息
+{
+  echo "image=ufi-debian13"
+  echo "built_utc=$(date -u +%FT%TZ)"
+  echo "debian=$(cat /etc/debian_version)"
+  for m in /lib/modules/*; do [ -d "$m" ] && echo "kernel=$(basename "$m")"; done
+} > /etc/ufi-image
 
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/packages.txt /tmp/kdebs

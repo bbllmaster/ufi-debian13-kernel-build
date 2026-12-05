@@ -97,6 +97,10 @@ Everything is written to `out/` (22 `boot*.img`, `rootfs.img`), plus kernel debs
    sudo ./rootfs/build-rootfs.sh out/rootfs.img kernel-debs
    ```
 
+   The rootfs is bootstrapped from the live Debian 13 (`trixie`) mirror and runs
+   `apt full-upgrade`, so every build carries the latest point release available at
+   build time. `/etc/ufi-image` records the build date, Debian version and kernel version.
+
 ### On the cloud using GitHub Actions
 
 1. Fork this repository.
