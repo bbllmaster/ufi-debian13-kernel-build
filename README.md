@@ -1,106 +1,220 @@
-# ufi-debian13-kernel-build
+# UFI Debian13 Kernel & Image Builder
 
 [![build](https://github.com/bbllmaster/ufi-debian13-kernel-build/actions/workflows/build.yml/badge.svg)](https://github.com/bbllmaster/ufi-debian13-kernel-build/actions/workflows/build.yml)
 [![release](https://img.shields.io/github/v/release/bbllmaster/ufi-debian13-kernel-build?display_name=tag)](https://github.com/bbllmaster/ufi-debian13-kernel-build/releases)
 [![license](https://img.shields.io/github/license/bbllmaster/ufi-debian13-kernel-build)](LICENSE)
-![kernel](https://img.shields.io/badge/kernel-6.19.0--rc6-blue)
+![kernel](https://img.shields.io/badge/kernel-6.19-blue)
 
-**v1.0.0** · Debian 13 内核 CI，面向 UFI-001C / UFI-W 系列（MSM8916 4G 棒）。
-**编 1 个 `Image.gz` + 1 个 rootfs，拼多个 `boot*.img`（超频 / n-gps-modem 变体）。**
+Builder for Debian 13 images on MSM8916 based 4G modem dongles. It compiles one kernel
+`Image.gz`, assembles **multiple boot images** from readable device-tree sources, and
+builds a Debian `rootfs`. Output is published as compressed release assets together with
+the kernel `linux-image` / `linux-headers` packages.
 
-从刷机包 `Debian13_K6.19.0-rc6-20260124/` 逆推出来的可复用构建骨架：
-**编译 1 个内核 `Image.gz` + 构建 1 个 `rootfs.img`，再和 22 个可读 DTS（构建时 dtc 编回 dtb）拼成多个 `boot*.img`。**
+> The design goal is: **one kernel + one rootfs + many boot variants**, so the same build
+> can serve several boards and both overclocked / non-overclocked configurations.
 
-## 逆向结论（重要）
+## Supported devices
 
-分析包里 22 个 `boot-*.img` 得到：
+| Board | DTS prefix |
+|---|---|
+| UFI-001C / UFI-001B / UFI-W | `ufi001c`, `ufi001b` |
+| UZ801 | `uz801` |
+| SP970 | `sp970` |
+| JZ02V10 | `jz02v10` |
+| WF2 | `wf2` |
 
-- **所有 boot.img 的内核段完全相同**：`Image.gz` sha256 前 12 位 `34178ff059fe`，解压后 `Image` 为 `40d955047b63`（27,322,376 B），ramdisk 都是同一份 10,507,116 B。
-- **差异只在 kernel 段尾部追加的 dtb**（`Image.gz` + `dtb`，即 `Image.gz-dtb` 拼法）。
-- **超频在 dtb 的 OPP 表里**：
-  - `boot-ufi001c.img`（默认，超频）：`200 / 400 / 800 / 998.4 / 1152 / 1363.2 / 1401.6 / 1612.8 / 1824 / 1939.2 MHz`
-  - `boot-ufi001c-nooc.img`（不超频）：只有 `200 / 400 / 800 / 998.4 MHz`
-- **GPS/modem 阉割在 dtb 的 reserved-memory 里**：`*-n-gps-modem*.img` 的 dtb 去掉了 `mpss`（和 gps）保留内存；`nooc` 与否是另一维度。
-- 内核版本：`6.19.0-rc6-lkiuyu-compile+`，builder `lkiuyu@debian13`，`aarch64-linux-gnu-gcc (Debian 14.2.0-19)`。
-- 源码：`msm8916-mainline/linux`（mainline fork），dts 在 `arch/arm64/boot/dts/qcom/msm8916-thwc-ufi001c.dts`（上游已有）。
-- cmdline（22 个全部一致）：
-  `earlycon root=PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e console=ttyMSM0,115200 no_framebuffer=true rw`
+Each board ships in up to four boot variants:
 
-> 因此本仓库 **保留的是可读的 DTS 源码**（`dtbs/*.dts`），构建时用 `dtc -I dts -O dtb` 现场编回 dtb（已验证 22 个 dts→dtb 与原 dtb **字节级一致**），再拼 boot。改超频/开关 modem 直接改 dts 即可。
+- `<board>` — overclocked, full GPS/modem
+- `<board>-nooc` — stock clocks, full GPS/modem
+- `<board>-n-gps-modem` — overclocked, GPS/modem disabled (saves RAM)
+- `<board>-n-gps-modem-nooc` — stock clocks, GPS/modem disabled
 
-## 目录
+The differences live entirely in the device tree (`dtbs/*.dts`): the OPP table defines the
+CPU frequencies and the reserved-memory nodes define whether modem/GPS memory is reserved.
+The kernel binary itself is identical across all variants.
 
-```
-kernel-ci/
-├── .github/workflows/build.yml      GitHub Actions：编内核 → 拼所有 boot.img → Release
-├── build-boot-imgs.sh               本地/CI 用：Image.gz + dtbs + initrd → 多个 boot.img
-├── configs/ufi001c-debian13-6.19-rc6.config   从包里 /boot/config 提取的 .config
-├── initrd.img                       从 boot.img 提取的 Debian initrd（10,507,116 B）
-├── tools/extract_from_bootimg.py    从任意 boot.img 提取 Image.gz / dtb / initrd / cmdline
-├── rootfs/
-│   ├── build-rootfs.sh              debootstrap + overlay + 内核 deb → rootfs.img
-│   ├── packages.txt                 裁剪后的安装清单（均 trixie 可用）
-│   ├── packages.full.txt            原 rootfs 完整包清单（参考）
-│   └── files/                       原 rootfs 提取的自定义脚本/单元/NM/vendored 库
-└── dtbs/
-    ├── *.dts                        22 个可读 DTS（6 板 × 变体；构建时 dtc 编回 dtb）
-    └── manifest.tsv                 dts ↔ 输出 boot 名 ↔ model ↔ 是否超频 ↔ 是否有 mpss
-```
+## Build Instructions
 
-变体命名：`<board>`（超频+全功能）、`<board>-nooc`（不超频）、`<board>-n-gps-modem`（超频+阉割GPS/modem）、`<board>-n-gps-modem-nooc`。wf2 只有 2 个变体。
+### Build locally
 
-## 本地构建
+Tested on Debian 13 (arm64) and Ubuntu 24.04 (arm64). Cross-compiling from x86_64 also
+works with an `aarch64-linux-gnu-` toolchain.
+
+#### Quick
 
 ```bash
-# 1) 准备内核源码
-git clone https://github.com/msm8916-mainline/linux.git
-cd linux && git checkout wip/msm8916/6.19   # 建议改成 6.19-rc6 对应 commit SHA
-
-# 2) 配置 + 编译
-export ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
-cp /path/to/kernel-ci/configs/ufi001c-debian13-6.19-rc6.config .config
-sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-lkiuyu-compile"/' .config
-make olddefconfig
-make -j"$(nproc)" Image.gz
-
-# 3) 拼 22 个 boot.img
-cd /path/to/kernel-ci
-./build-boot-imgs.sh /path/to/linux/arch/arm64/boot/Image.gz out
-ls out/boot-*.img
+git clone https://github.com/bbllmaster/ufi-debian13-kernel-build.git
+cd ufi-debian13-kernel-build
+sudo ./build.sh
 ```
 
-需要 `mkbootimg`（Debian 包 `android-platform-tools` / `mkbootimg`）。参数与官方包一致：
-`--base 0x80000000 --kernel_offset 0x00080000 --ramdisk_offset 0x02000000 --tags_offset 0x01e00000 --pagesize 2048`。
+Everything is written to `out/` (22 `boot*.img`, `rootfs.img`), plus kernel debs in `kernel-debs/`.
 
-## GitHub Actions
+#### Detailed
 
-- 触发：Actions → `build-ufi-kernel` → Run workflow。
-- 输入：`kernel_repo`、`kernel_ref`（**建议固定 6.19-rc6 的 commit SHA**）、`localversion`、`release_tag`。
-- 流程：装依赖 → checkout 内核 → 配置 → `make Image.gz` + `bindeb-pkg`（内核 deb）→ `build-boot-imgs.sh` 生成 22 个 boot.img → `rootfs/build-rootfs.sh`（debootstrap + 自定义 overlay + 安装内核 deb）→ 发布 Release。
-- Release 产物：`boot-images.tar.xz`（22 个 `boot*.img` 固实压缩，跨文件去重后很小）+ `rootfs.img.xz` + **`linux-headers-*.deb`（内核头文件包，可 `dpkg -i` 后编译模块）** + `linux-image-*.deb` + `sha256sums.txt` + `README.txt`。**不再依赖外部 rootfs 下载地址。**
+1. Install dependencies:
 
-### build_rootfs 复刻了原 rootfs.img 里的定制
-全部从原 `rootfs.img` 提取，放在 `rootfs/files/`，构建时覆盖进新 rootfs：
-- `openstick-expanddisk-startup.{service,sh}`：首次启动自动 `resize2fs` 扩容。
-- `sim-active.service` + `sim-active.sh`、`openstick-sim-changer.sh`：开机激活 SIM / 切换。
-- `linux-adbd-utils.service` + `usr/sbin/linux-usb-gadget` + vendored `usr/bin/gc` + `libusbgx.so.2`（+`libconfig.so.9`）：USB gadget（RNDIS + adb）；adbd 用 Debian `android-tools-adbd`。
-- `usr/local/bin/restart-gc.sh`、`rc-local.service` + `/etc/rc.local`。
-- NetworkManager 三个连接：`WIFI`（AP，SSID `4G-WIFI`，192.168.69.1）、`usb`（192.168.68.1，shared）、`modem`（wwan0qmi0）。
-- `hostname=4G-wifi`、空 `/etc/fstab`（靠 cmdline PARTUUID）、root 密码 `1313144`、`PermitRootLogin yes`。
-- 软件包：`rootfs/packages.txt`（按原 357 包裁剪，均 trixie 可用）；`rootfs/packages.full.txt` 为原始完整清单参考。
-- `ufi-ssh-keygen.service`：首次启动生成 SSH host key（避免所有镜像共用同一 host key）。
+   ```bash
+   sudo apt install build-essential libncurses-dev libssl-dev bc flex bison libelf-dev \
+     cpio rsync kmod wget xz-utils debootstrap e2fsprogs device-tree-compiler \
+     dpkg-dev debhelper libdw-dev dwarves fakeroot zstd \
+     android-sdk-libsparse-utils mkbootimg
+   ```
 
-## 改 DTS（例如调超频档位 / 开关 modem）
-`dtbs/*.dts` 就是可读源码，直接编辑（例如 `opp-hz`、`reserved-memory` 里的 `mpss`/`gps`），
-`build-boot-imgs.sh` 会用 `dtc -I dts -O dtb` 自动编回并打包。需要单独验证时：
-```bash
-dtc -I dts -O dtb dtbs/ufi001c.dts -o /tmp/ufi001c.dtb
-```
+2. Get the kernel source (pin a commit for reproducible builds):
 
-## 注意
-1. 内核 `commit` 固定，别用浮动分支，否则哪天变了下游就复现不了。
-2. `n-gps-modem` 不是改内核配置，而是 **dtb 去掉了 mpss/gps 保留内存**；`nooc` 是 dtb 少了高频 OPP。
-3. initrd 是包里那份（22 个 boot 共用同一份）；若换 rootfs，initrd 可能需要同步更新。
-4. arm64 需要 64 位 TZ（这些机器已具备）。
-5. 刷写：`edl w boot out/boot-ufi001c.img`（9008）或 `fastboot flash boot ...`。
-6. 现在的内核二进制可以直接复用（本仓库也支持只改 dts）；若你要重新编内核，用上面的 config + 源码即可。
+   ```bash
+   git clone https://github.com/msm8916-mainline/linux.git
+   cd linux && git checkout wip/msm8916/6.19
+   ```
+
+3. Configure and compile:
+
+   ```bash
+   export ARCH=arm64
+   # native arm64:
+   export CC=gcc HOSTCC=gcc
+   # cross compile from x86_64:
+   # export CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc
+
+   cp ../configs/ufi001c-debian13-6.19-rc6.config .config
+   sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-lkiuyu-compile"/' .config
+   make olddefconfig
+   make -j"$(nproc)" Image.gz
+   make -j"$(nproc)" KDEB_PKGVERSION=1.0.0 KBUILD_DEBARCH=arm64 bindeb-pkg
+   ```
+
+4. Assemble boot images (`dtc` compiles `dtbs/*.dts` to dtb on the fly):
+
+   ```bash
+   cd .. && ./build-boot-imgs.sh linux/arch/arm64/boot/Image.gz out
+   ```
+
+5. Build the rootfs:
+
+   ```bash
+   sudo ./rootfs/build-rootfs.sh out/rootfs.img kernel-debs
+   ```
+
+### On the cloud using GitHub Actions
+
+1. Fork this repository.
+2. Open the **build-ufi-kernel** workflow and click **Run workflow**.
+   - `kernel_repo` / `kernel_ref` — kernel source and ref (use a commit SHA for reproducibility)
+   - `localversion` — `CONFIG_LOCALVERSION` (default `-lkiuyu-compile`)
+   - `release_tag` — release tag to publish (e.g. `v1.0.0`)
+3. When the run finishes, download the assets from the created **Release**.
+
+## Customizations
+
+### Packages
+
+Add or remove userspace packages in [`rootfs/packages.txt`](rootfs/packages.txt). The list is
+installed inside the `debootstrap` chroot.
+
+### Rootfs overlay
+
+Files under [`rootfs/files/`](rootfs/files) are copied over the freshly bootstrapped rootfs:
+
+- `openstick-expanddisk-startup.{service,sh}` — resize the root filesystem on first boot
+- `sim-active.service`, `sim-active.sh`, `openstick-sim-changer.sh` — SIM activation/selection
+- `linux-adbd-utils.service`, `usr/sbin/linux-usb-gadget`, `usr/bin/gc` — USB gadget (RNDIS + adb)
+- `usr/local/bin/restart-gc.sh`, `rc-local.service`, `/etc/rc.local`
+- NetworkManager connections: `WIFI` (AP), `usb`, `modem`
+- `ufi-ssh-keygen.service` — generate per-device SSH host keys on first boot
+
+### Boot variants and device trees
+
+Device trees are stored as readable DTS in [`dtbs/`](dtbs):
+
+- CPU frequencies: edit the `opp-hz` entries.
+- GPS/modem: add/remove the `mpss` / `gps` reserved-memory nodes.
+- `dtbs/manifest.tsv` maps each DTS to its output boot image and flags (overclock / mpss).
+
+Edit a DTS and rebuild; `build-boot-imgs.sh` recompiles it with `dtc` automatically.
+
+### Kernel configuration
+
+The kernel config is [`configs/ufi001c-debian13-6.19-rc6.config`](configs). Adjust it and
+re-run the build if you need different drivers or features.
+
+## Firmware Installation
+
+> **Warning**
+> The following commands can brick your device. Back up the original firmware first and
+> proceed at your own risk.
+
+### Prerequisites
+
+- [EDL](https://github.com/bkerler/edl) (`edl` / `qdl`)
+- Optional: Android `fastboot`
+
+### Steps
+
+1. Enter Qualcomm EDL (9008) mode (hold the EDL key while powering on).
+2. Back up the original partitions (skip if you already have them):
+
+   ```bash
+   for n in fsc fsg modemst1 modemst2 sec devinfo; do edl r "$n" "$n.bin"; done
+   ```
+
+3. Confirm the partition layout matches the images: `boot` at sector `526336`,
+   `rootfs` at sector `659456`, rootfs `PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e`.
+   Use the matching GPT for your eMMC size (some boards use a smaller eMMC).
+
+4. Flash boot and rootfs (decompress the release assets first):
+
+   ```bash
+   tar -xJf boot-images.tar.xz
+   xz -d rootfs.img.xz
+
+   edl w boot boot-ufi001c.img
+   edl w rootfs rootfs.img
+   edl reset
+   ```
+
+   Or with fastboot:
+
+   ```bash
+   fastboot flash boot boot-ufi001c.img
+   fastboot -S 200M flash rootfs rootfs.img
+   fastboot reboot
+   ```
+
+## Post-Install
+
+- Network
+  - Wi-Fi AP: SSID `4G-WIFI`, password `12345678`, `192.168.69.1`
+  - USB: `usb0` = `192.168.68.1`
+- Login: user `root`, password `1313144`
+- The root filesystem is resized automatically on first boot. To do it manually:
+
+  ```bash
+  resize2fs /dev/disk/by-partlabel/rootfs
+  ```
+
+- Kernel headers (for building modules) are shipped in the release:
+
+  ```bash
+  dpkg -i linux-headers-*.deb
+  ```
+
+- WLAN calibration: copy `WCNSS_qcom_wlan_nv.bin` into `/lib/firmware/wlan/prima/`.
+- Modem firmware must be placed manually in the rootfs.
+
+## Release assets
+
+| Asset | Description |
+|---|---|
+| `boot-images.tar.xz` | 22 boot images (`boot-<board>[-variant].img`) |
+| `rootfs.img.xz` | Debian rootfs (Android sparse image) |
+| `linux-headers-*.deb` | Kernel headers for building modules |
+| `linux-image-*.deb` | Kernel image + modules |
+| `sha256sums.txt` | Checksums |
+| `README.txt` | Short extract/flash notes |
+
+## License
+
+Build scripts and CI configuration are MIT licensed (see `LICENSE`). Device trees, kernel
+config and kernel build products follow GPL-2.0 (see `NOTICE`).
