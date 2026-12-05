@@ -3,7 +3,7 @@
 [![build](https://github.com/bbllmaster/ufi-debian13-kernel-build/actions/workflows/build.yml/badge.svg)](https://github.com/bbllmaster/ufi-debian13-kernel-build/actions/workflows/build.yml)
 [![release](https://img.shields.io/github/v/release/bbllmaster/ufi-debian13-kernel-build?display_name=tag)](https://github.com/bbllmaster/ufi-debian13-kernel-build/releases)
 [![license](https://img.shields.io/github/license/bbllmaster/ufi-debian13-kernel-build)](LICENSE)
-![kernel](https://img.shields.io/badge/kernel-6.19-blue)
+![kernel](https://img.shields.io/badge/kernel-6.19%20%7C%207.0-blue)
 
 Builder for Debian 13 images on MSM8916 based 4G modem dongles. It compiles one kernel
 `Image.gz`, assembles **multiple boot images** from readable device-tree sources, and
@@ -12,6 +12,18 @@ the kernel `linux-image` / `linux-headers` packages.
 
 > The design goal is: **one kernel + one rootfs + many boot variants**, so the same build
 > can serve several boards and both overclocked / non-overclocked configurations.
+
+## Supported kernels
+
+| Kernel | Kernel ref (`msm8916-mainline/linux`) | Config | Release tag |
+|---|---|---|---|
+| 6.19 (default) | `wip/msm8916/6.19` | `configs/ufi001c-debian13-6.19-rc6.config` | `v1.0.x` |
+| 7.0 | `wip/msm8916/7.0` | `configs/ufi001c-debian13-7.0.config` | `v1.1.0-linux7.0` |
+
+Both kernels use the same device trees, boot variants, rootfs and deb packaging; only the
+kernel source and config differ. The 7.0 config was produced by running `olddefconfig` on the
+6.19 config against 7.0 and committing the result, so the two builds differ only in changes
+that 7.0 itself requires.
 
 ## Supported devices
 
@@ -51,6 +63,13 @@ sudo ./build.sh
 
 Everything is written to `out/` (22 `boot*.img`, `rootfs.img`), plus kernel debs in `kernel-debs/`.
 
+For Linux 7.0, point the build at the 7.0 branch and config:
+
+```bash
+sudo KERNEL_REF=wip/msm8916/7.0 \
+  KERNEL_CONFIG="$PWD/configs/ufi001c-debian13-7.0.config" ./build.sh
+```
+
 #### Detailed
 
 1. Install dependencies:
@@ -66,7 +85,7 @@ Everything is written to `out/` (22 `boot*.img`, `rootfs.img`), plus kernel debs
 
    ```bash
    git clone https://github.com/msm8916-mainline/linux.git
-   cd linux && git checkout wip/msm8916/6.19
+   cd linux && git checkout wip/msm8916/6.19   # 7.0: wip/msm8916/7.0
    ```
 
 3. Configure and compile:
@@ -78,7 +97,7 @@ Everything is written to `out/` (22 `boot*.img`, `rootfs.img`), plus kernel debs
    # cross compile from x86_64:
    # export CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc
 
-   cp ../configs/ufi001c-debian13-6.19-rc6.config .config
+   cp ../configs/ufi001c-debian13-6.19-rc6.config .config   # 7.0: configs/ufi001c-debian13-7.0.config
    sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-lkiuyu-compile"/' .config
    make olddefconfig
    make -j"$(nproc)" Image.gz
@@ -106,9 +125,26 @@ Everything is written to `out/` (22 `boot*.img`, `rootfs.img`), plus kernel debs
 1. Fork this repository.
 2. Open the **build-ufi-kernel** workflow and click **Run workflow**.
    - `kernel_repo` / `kernel_ref` — kernel source and ref (use a commit SHA for reproducibility)
+   - `kernel_config` — config file in this repo (default: the 6.19 config)
+   - `kernel_label` — kernel version used for the release name and for a version check
    - `localversion` — `CONFIG_LOCALVERSION` (default `-lkiuyu-compile`)
-   - `release_tag` — release tag to publish (e.g. `v1.0.0`)
+   - `release_tag` — release tag to publish (e.g. `v1.0.0`, `v1.1.0-linux7.0`)
 3. When the run finishes, download the assets from the created **Release**.
+
+The default run builds Linux 6.19. A 7.0 run must be dispatched with the 7.0 ref, config and
+its own release tag so the 6.19 release is never overwritten:
+
+```bash
+gh workflow run build.yml \
+  -f kernel_ref=wip/msm8916/7.0 \
+  -f kernel_config=configs/ufi001c-debian13-7.0.config \
+  -f kernel_label=7.0 \
+  -f release_tag=v1.1.0-linux7.0
+```
+
+The build fails early if `kernelversion` does not match `kernel_label`, and it refuses to
+publish unless `boot-images.tar.xz`, `rootfs.img.xz` and the `linux-headers` / `linux-image`
+debs are all present.
 
 ## Customizations
 
@@ -140,8 +176,11 @@ Edit a DTS and rebuild; `build-boot-imgs.sh` recompiles it with `dtc` automatica
 
 ### Kernel configuration
 
-The kernel config is [`configs/ufi001c-debian13-6.19-rc6.config`](configs). Adjust it and
-re-run the build if you need different drivers or features.
+The kernel configs are [`configs/ufi001c-debian13-6.19-rc6.config`](configs) (6.19, default) and
+[`configs/ufi001c-debian13-7.0.config`](configs) (7.0). Adjust the matching one and re-run the
+build if you need different drivers or features. The 7.0 file is machine-generated from the
+6.19 file by `make olddefconfig` against `wip/msm8916/7.0`; regenerate it the same way when
+you change the 6.19 config.
 
 ## Firmware Installation
 
