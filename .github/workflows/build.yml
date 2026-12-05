@@ -75,6 +75,13 @@ jobs:
           chmod +x build-boot-imgs.sh
           ./build-boot-imgs.sh linux-src/arch/arm64/boot/Image.gz out
 
+      - name: Stage kernel debs for release (headers + image)
+        run: |
+          mkdir -p out
+          cp kernel-debs/linux-headers-*.deb out/ 2>/dev/null || true
+          cp kernel-debs/linux-image-*.deb out/ 2>/dev/null || true
+          ls -lh out/*.deb 2>/dev/null || true
+
       - name: Build rootfs (custom overlay + kernel modules)
         run: |
           chmod +x rootfs/build-rootfs.sh
@@ -87,7 +94,7 @@ jobs:
           tar -cf - boot-*.img | xz -9e > boot-images.tar.xz
           # rootfs 稀疏镜像压缩
           xz -6 -T0 -k rootfs.img
-          sha256sum boot-images.tar.xz rootfs.img.xz > sha256sums.txt
+          sha256sum boot-images.tar.xz rootfs.img.xz *.deb > sha256sums.txt 2>/dev/null || sha256sum boot-images.tar.xz rootfs.img.xz > sha256sums.txt
           {
             echo "UFI Debian13 boot / rootfs (compressed)"
             echo "- boot-images.tar.xz : extract 22 boot-<board>[-variant].img"
