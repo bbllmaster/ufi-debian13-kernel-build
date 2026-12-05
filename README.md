@@ -9,7 +9,7 @@
 **编 1 个 `Image.gz` + 1 个 rootfs，拼多个 `boot*.img`（超频 / n-gps-modem 变体）。**
 
 从刷机包 `Debian13_K6.19.0-rc6-20260124/` 逆推出来的可复用构建骨架：
-**编译 1 个内核 `Image.gz` + 构建 1 个 `rootfs.img`，再和 22 个提取出来的 dtb 拼成多个 `boot*.img`。**
+**编译 1 个内核 `Image.gz` + 构建 1 个 `rootfs.img`，再和 22 个可读 DTS（构建时 dtc 编回 dtb）拼成多个 `boot*.img`。**
 
 ## 逆向结论（重要）
 
@@ -26,7 +26,7 @@
 - cmdline（22 个全部一致）：
   `earlycon root=PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e console=ttyMSM0,115200 no_framebuffer=true rw`
 
-> 因此本仓库 **不需要重新生成 dtb**，直接用从官方包提取的 22 个 dtb，就能得到与现在刷机包完全一致的 boot 变体（超频/非超频、GPS-modem/完整）。
+> 因此本仓库 **保留的是可读的 DTS 源码**（`dtbs/*.dts`），构建时用 `dtc -I dts -O dtb` 现场编回 dtb（已验证 22 个 dts→dtb 与原 dtb **字节级一致**），再拼 boot。改超频/开关 modem 直接改 dts 即可。
 
 ## 目录
 
@@ -43,8 +43,8 @@ kernel-ci/
 │   ├── packages.full.txt            原 rootfs 完整包清单（参考）
 │   └── files/                       原 rootfs 提取的自定义脚本/单元/NM/vendored 库
 └── dtbs/
-    ├── *.dtb                        22 个提取的 dtb（6 板 × 变体）
-    └── manifest.tsv                 dtb ↔ 输出 boot 名 ↔ model ↔ 是否超频 ↔ 是否有 mpss
+    ├── *.dts                        22 个可读 DTS（6 板 × 变体；构建时 dtc 编回 dtb）
+    └── manifest.tsv                 dts ↔ 输出 boot 名 ↔ model ↔ 是否超频 ↔ 是否有 mpss
 ```
 
 变体命名：`<board>`（超频+全功能）、`<board>-nooc`（不超频）、`<board>-n-gps-modem`（超频+阉割GPS/modem）、`<board>-n-gps-modem-nooc`。wf2 只有 2 个变体。
@@ -90,12 +90,11 @@ ls out/boot-*.img
 - 软件包：`rootfs/packages.txt`（按原 357 包裁剪，均 trixie 可用）；`rootfs/packages.full.txt` 为原始完整清单参考。
 - `ufi-ssh-keygen.service`：首次启动生成 SSH host key（避免所有镜像共用同一 host key）。
 
-## 改 dtb（例如调超频档位 / 开关 modem）
+## 改 DTS（例如调超频档位 / 开关 modem）
+`dtbs/*.dts` 就是可读源码，直接编辑（例如 `opp-hz`、`reserved-memory` 里的 `mpss`/`gps`），
+`build-boot-imgs.sh` 会用 `dtc -I dts -O dtb` 自动编回并打包。需要单独验证时：
 ```bash
-# 反编译
-dtc -I dtb -O dts dtbs/ufi001c.dtb -o ufi001c.dts
-# 编辑 opp-hz / reserved-memory 后编译回去
-dtc -I dts -O dtb ufi001c.dts -o dtbs/ufi001c.dtb
+dtc -I dts -O dtb dtbs/ufi001c.dts -o /tmp/ufi001c.dtb
 ```
 
 ## 注意
@@ -104,4 +103,4 @@ dtc -I dts -O dtb ufi001c.dts -o dtbs/ufi001c.dtb
 3. initrd 是包里那份（22 个 boot 共用同一份）；若换 rootfs，initrd 可能需要同步更新。
 4. arm64 需要 64 位 TZ（这些机器已具备）。
 5. 刷写：`edl w boot out/boot-ufi001c.img`（9008）或 `fastboot flash boot ...`。
-6. 现在的内核二进制可以直接复用（本仓库也支持只换 dtb）；若你要重新编内核，用上面的 config + 源码即可，dtb 仍复用。
+6. 现在的内核二进制可以直接复用（本仓库也支持只改 dts）；若你要重新编内核，用上面的 config + 源码即可。

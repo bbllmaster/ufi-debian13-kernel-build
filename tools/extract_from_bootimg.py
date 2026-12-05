@@ -2,7 +2,7 @@
 """从 Android bootimg 提取 Image.gz / 追加的 dtb / initrd / cmdline。
 用法: python3 extract_from_bootimg.py boot-xxx.img <outdir>
 """
-import struct, sys, os, zlib
+import struct, sys, os, zlib, shutil, subprocess
 
 def main(src, out):
     d = open(src, 'rb').read()
@@ -21,7 +21,12 @@ def main(src, out):
     base = os.path.basename(src)
     open(os.path.join(out, base + '.Image.gz'), 'wb').write(gz)
     if dtb:
-        open(os.path.join(out, base + '.dtb'), 'wb').write(dtb)
+        dtb_path = os.path.join(out, base + '.dtb')
+        open(dtb_path, 'wb').write(dtb)
+        if shutil.which('dtc'):
+            subprocess.run(['dtc', '-I', 'dtb', '-O', 'dts', '-o',
+                            os.path.join(out, base + '.dts'), dtb_path],
+                           check=False)
     open(os.path.join(out, base + '.initrd.img'), 'wb').write(ramdisk)
     try:
         img = zlib.decompress(gz, 16 + zlib.MAX_WBITS)

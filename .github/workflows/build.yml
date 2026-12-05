@@ -38,7 +38,7 @@ jobs:
           sudo apt-get install -y build-essential libncurses-dev libssl-dev bc flex bison \
             libelf-dev cpio rsync kmod wget xz-utils gcc-14 debootstrap \
             android-sdk-libsparse-utils e2fsprogs dpkg-dev debhelper libdw-dev \
-            dwarves fakeroot zstd
+            dwarves fakeroot zstd device-tree-compiler
           # mkbootimg（Debian 包，架构无关）
           wget -q http://ftp.debian.org/debian/pool/main/a/android-platform-tools/mkbootimg_34.0.5-12_all.deb
           sudo dpkg -i mkbootimg_34.0.5-12_all.deb || sudo apt-get -f install -y

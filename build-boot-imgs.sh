@@ -14,20 +14,23 @@ ROFF=0x02000000
 TOFF=0x01e00000
 
 command -v mkbootimg >/dev/null 2>&1 || { echo "ERROR: mkbootimg 未安装"; exit 1; }
+command -v dtc >/dev/null 2>&1 || { echo "ERROR: dtc(device-tree-compiler) 未安装"; exit 1; }
 [ -f "$IMG" ] || { echo "ERROR: 找不到 Image.gz: $IMG"; exit 1; }
 [ -f "$HERE/initrd.img" ] || { echo "ERROR: 缺少 initrd.img"; exit 1; }
 mkdir -p "$OUT"
 
-for dtb in "$HERE"/dtbs/*.dtb; do
-  name="$(basename "$dtb" .dtb)"
+for dts in "$HERE"/dtbs/*.dts; do
+  name="$(basename "$dts" .dts)"
+  dtb="$(mktemp)"
   kd="$(mktemp)"
+  dtc -I dts -O dtb -o "$dtb" "$dts" 2>/dev/null
   cat "$IMG" "$dtb" > "$kd"          # Image.gz + dtb（qcom 追加式）
   mkbootimg \
     --base "$BASE" --kernel_offset "$KOFF" \
     --ramdisk_offset "$ROFF" --tags_offset "$TOFF" --pagesize "$PAGE" \
     --kernel "$kd" --ramdisk "$HERE/initrd.img" --cmdline "$CMDLINE" \
     -o "$OUT/boot-${name}.img"
-  rm -f "$kd"
+  rm -f "$kd" "$dtb"
   echo "built $OUT/boot-${name}.img"
 done
 echo "全部完成，共 $(ls "$OUT"/boot-*.img 2>/dev/null | wc -l) 个 boot.img"

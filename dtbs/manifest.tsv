@@ -1,23 +1,23 @@
-dtb	boot_img	model	overclock	mpss	dtb_bytes	max_opp_MHz
-jz02v10-n-gps-modem-nooc.dtb	boot-jz02v10-n-gps-modem-nooc.img	jz02v10 4G Modem Stick	no	no	47357	998.4
-jz02v10-n-gps-modem.dtb	boot-jz02v10-n-gps-modem.img	jz02v10 4G Modem Stick	yes	no	47621	1939.2
-jz02v10-nooc.dtb	boot-jz02v10-nooc.img	jz02v10 4G Modem Stick	no	yes	50428	998.4
-jz02v10.dtb	boot-jz02v10.img	jz02v10 4G Modem Stick	yes	yes	50692	1939.2
-sp970-n-gps-modem-nooc.dtb	boot-sp970-n-gps-modem-nooc.img	gexing-sp970 4G Modem Stick	no	no	47105	998.4
-sp970-n-gps-modem.dtb	boot-sp970-n-gps-modem.img	gexing-sp970 4G Modem Stick	yes	no	47369	1939.2
-sp970-nooc.dtb	boot-sp970-nooc.img	gexing-sp970 4G Modem Stick	no	yes	50176	998.4
-sp970.dtb	boot-sp970.img	gexing-sp970 4G Modem Stick	yes	yes	50440	1939.2
-ufi001b-n-gps-modem-nooc.dtb	boot-ufi001b-n-gps-modem-nooc.img	ufi-001b 4G Modem Stick	no	no	47357	998.4
-ufi001b-n-gps-modem.dtb	boot-ufi001b-n-gps-modem.img	ufi-001b 4G Modem Stick	yes	no	47621	1939.2
-ufi001b-nooc.dtb	boot-ufi001b-nooc.img	ufi-001b 4G Modem Stick	no	yes	50428	998.4
-ufi001b.dtb	boot-ufi001b.img	ufi-001b 4G Modem Stick	yes	yes	50692	1939.2
-ufi001c-n-gps-modem-nooc.dtb	boot-ufi001c-n-gps-modem-nooc.img	ufi-001c 4G Modem Stick	no	no	47357	998.4
-ufi001c-n-gps-modem.dtb	boot-ufi001c-n-gps-modem.img	ufi-001c 4G Modem Stick	yes	no	47621	1939.2
-ufi001c-nooc.dtb	boot-ufi001c-nooc.img	ufi-001c 4G Modem Stick	no	yes	50428	998.4
-ufi001c.dtb	boot-ufi001c.img	ufi-001c 4G Modem Stick	yes	yes	50692	1939.2
-uz801-n-gps-modem-nooc.dtb	boot-uz801-n-gps-modem-nooc.img	uz801 v3.0 4G Modem Stick	no	no	47025	998.4
-uz801-n-gps-modem.dtb	boot-uz801-n-gps-modem.img	uz801 v3.0 4G Modem Stick	yes	no	47289	1939.2
-uz801-nooc.dtb	boot-uz801-nooc.img	uz801 v3.0 4G Modem Stick	no	yes	50096	998.4
-uz801.dtb	boot-uz801.img	uz801 v3.0 4G Modem Stick	yes	yes	50360	1939.2
-wf2-n-gps-modem.dtb	boot-wf2-n-gps-modem.img	ufi-wf2 4G Modem Stick	no	no	47357	998.4
-wf2.dtb	boot-wf2.img	ufi-wf2 4G Modem Stick	no	yes	50428	998.4
+dts	boot_img	model	overclock	mpss	dtb_bytes	max_opp_MHz
+jz02v10-n-gps-modem-nooc.dts	boot-jz02v10-n-gps-modem-nooc.img	jz02v10 4G Modem Stick	no	no	47357	998.4
+jz02v10-n-gps-modem.dts	boot-jz02v10-n-gps-modem.img	jz02v10 4G Modem Stick	yes	no	47621	1939.2
+jz02v10-nooc.dts	boot-jz02v10-nooc.img	jz02v10 4G Modem Stick	no	yes	50428	998.4
+jz02v10.dts	boot-jz02v10.img	jz02v10 4G Modem Stick	yes	yes	50692	1939.2
+sp970-n-gps-modem-nooc.dts	boot-sp970-n-gps-modem-nooc.img	gexing-sp970 4G Modem Stick	no	no	47105	998.4
+sp970-n-gps-modem.dts	boot-sp970-n-gps-modem.img	gexing-sp970 4G Modem Stick	yes	no	47369	1939.2
+sp970-nooc.dts	boot-sp970-nooc.img	gexing-sp970 4G Modem Stick	no	yes	50176	998.4
+sp970.dts	boot-sp970.img	gexing-sp970 4G Modem Stick	yes	yes	50440	1939.2
+ufi001b-n-gps-modem-nooc.dts	boot-ufi001b-n-gps-modem-nooc.img	ufi-001b 4G Modem Stick	no	no	47357	998.4
+ufi001b-n-gps-modem.dts	boot-ufi001b-n-gps-modem.img	ufi-001b 4G Modem Stick	yes	no	47621	1939.2
+ufi001b-nooc.dts	boot-ufi001b-nooc.img	ufi-001b 4G Modem Stick	no	yes	50428	998.4
+ufi001b.dts	boot-ufi001b.img	ufi-001b 4G Modem Stick	yes	yes	50692	1939.2
+ufi001c-n-gps-modem-nooc.dts	boot-ufi001c-n-gps-modem-nooc.img	ufi-001c 4G Modem Stick	no	no	47357	998.4
+ufi001c-n-gps-modem.dts	boot-ufi001c-n-gps-modem.img	ufi-001c 4G Modem Stick	yes	no	47621	1939.2
+ufi001c-nooc.dts	boot-ufi001c-nooc.img	ufi-001c 4G Modem Stick	no	yes	50428	998.4
+ufi001c.dts	boot-ufi001c.img	ufi-001c 4G Modem Stick	yes	yes	50692	1939.2
+uz801-n-gps-modem-nooc.dts	boot-uz801-n-gps-modem-nooc.img	uz801 v3.0 4G Modem Stick	no	no	47025	998.4
+uz801-n-gps-modem.dts	boot-uz801-n-gps-modem.img	uz801 v3.0 4G Modem Stick	yes	no	47289	1939.2
+uz801-nooc.dts	boot-uz801-nooc.img	uz801 v3.0 4G Modem Stick	no	yes	50096	998.4
+uz801.dts	boot-uz801.img	uz801 v3.0 4G Modem Stick	yes	yes	50360	1939.2
+wf2-n-gps-modem.dts	boot-wf2-n-gps-modem.img	ufi-wf2 4G Modem Stick	no	no	47357	998.4
+wf2.dts	boot-wf2.img	ufi-wf2 4G Modem Stick	no	yes	50428	998.4
