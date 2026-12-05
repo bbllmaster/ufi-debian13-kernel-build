@@ -1,0 +1,7 @@
+NOTICE
+======
+
+- `LICENSE` (MIT) 只适用于本仓库的构建脚本与 CI 配置。
+- `dtbs/*.dtb`、`configs/*.config`、`initrd.img` 提取自厂商刷机包 / Linux 内核产物，
+  其中设备树与内核配置源自 Linux 内核（GPL-2.0-only）及相关厂商固件，按 GPL-2.0 分发。
+- Linux 内核源码本身遵循 GPL-2.0，编译产物按其许可分发。

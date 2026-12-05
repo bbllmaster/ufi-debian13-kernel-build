@@ -1,0 +1,99 @@
+name: build-ufi-kernel
+
+on:
+  workflow_dispatch:
+    inputs:
+      kernel_repo:
+        description: 'Kernel source repo'
+        default: 'msm8916-mainline/linux'
+      kernel_ref:
+        description: 'Kernel ref (branch/tag/commit) — 建议用 commit SHA 固定'
+        default: 'wip/msm8916/6.19'
+      localversion:
+        description: 'CONFIG_LOCALVERSION'
+        default: '-lkiuyu-compile'
+      build_rootfs:
+        description: '用 debootstrap 构建 baseline Debian13 rootfs（实验性）'
+        type: boolean
+        default: false
+      rootfs_url:
+        description: '可选：预构建 rootfs.img 的下载 URL（优先级高于 debootstrap）'
+        default: ''
+      release_tag:
+        description: 'Release tag'
+        default: ''
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04-arm
+    env:
+      KERNEL_REPO: ${{ github.event.inputs.kernel_repo || 'msm8916-mainline/linux' }}
+      KERNEL_REF: ${{ github.event.inputs.kernel_ref || 'wip/msm8916/6.19' }}
+      LOCALVERSION: ${{ github.event.inputs.localversion || '-lkiuyu-compile' }}
+      ROOTFS_URL: ${{ github.event.inputs.rootfs_url || '' }}
+    steps:
+      - name: Checkout build repo
+        uses: actions/checkout@v4
+
+      - name: Install build deps
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libncurses-dev libssl-dev bc flex bison \
+            libelf-dev cpio rsync kmod wget xz-utils gcc-14 debootstrap \
+            android-sdk-libsparse-utils e2fsprogs
+          # mkbootimg（Debian 包，架构无关）
+          wget -q http://ftp.debian.org/debian/pool/main/a/android-platform-tools/mkbootimg_34.0.5-12_all.deb
+          sudo dpkg -i mkbootimg_34.0.5-12_all.deb || sudo apt-get -f install -y
+          mkbootimg --help >/dev/null 2>&1 || true
+
+      - name: Checkout kernel source
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.KERNEL_REPO }}
+          ref: ${{ env.KERNEL_REF }}
+          path: linux-src
+          fetch-depth: 1
+
+      - name: Configure kernel
+        run: |
+          cp configs/ufi001c-debian13-6.19-rc6.config linux-src/.config
+          cd linux-src
+          sed -i "s|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=\"${LOCALVERSION}\"|" .config
+          make ARCH=arm64 CC=gcc-14 HOSTCC=gcc-14 olddefconfig
+
+      - name: Build Image.gz
+        run: |
+          cd linux-src
+          make ARCH=arm64 CC=gcc-14 HOSTCC=gcc-14 -j"$(nproc)" Image.gz
+          ls -l arch/arm64/boot/Image.gz
+
+      - name: Assemble all boot images
+        run: |
+          chmod +x build-boot-imgs.sh
+          ./build-boot-imgs.sh linux-src/arch/arm64/boot/Image.gz out
+
+      - name: Build baseline rootfs (optional)
+        if: ${{ github.event.inputs.build_rootfs == 'true' && env.ROOTFS_URL == '' }}
+        run: |
+          chmod +x rootfs/build-rootfs.sh
+          ./rootfs/build-rootfs.sh out/rootfs.img
+
+      - name: Fetch optional rootfs
+        if: env.ROOTFS_URL != ''
+        run: wget -O out/rootfs.img "$ROOTFS_URL"
+
+      - name: Checksums
+        run: sha256sum out/* | tee out/sha256sums.txt
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event.inputs.release_tag || github.ref_name }}
+          name: ufi-debian13-kernel-${{ github.run_number }}
+          files: out/*
+          generate_release_notes: true
