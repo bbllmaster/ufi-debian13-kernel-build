@@ -202,6 +202,9 @@ re-run the build if you need different drivers or features.
 
 - WLAN calibration: copy `WCNSS_qcom_wlan_nv.bin` into `/lib/firmware/wlan/prima/`.
 - Modem firmware must be placed manually in the rootfs.
+- USB identity: the gadget advertises `18d1:4ee7` (Nexus/Pixel charging + debug) with product
+  string `UFI Debian`, so `lsusb` no longer shows the misleading "Nexus 4 (fastboot)" name.
+  `adb` keeps working (it matches the ADB interface, not the VID/PID).
 
 ## Release assets
 

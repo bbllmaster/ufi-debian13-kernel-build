@@ -22,6 +22,15 @@ setup() {
     # (hack) wait adbd setup
     sleep 1
 	
+    # 设置可识别的 USB 标识（避免 usb.ids 把它显示成 Nexus 4 (fastboot)）
+    # 18d1:4ee7 = Nexus/Pixel Device (charging + debug)，即 ADB 调试态
+    mkdir -p "$CONFIGFS/strings/0x409"
+    echo 0x18d1 > "$CONFIGFS/idVendor"
+    echo 0x4ee7 > "$CONFIGFS/idProduct"
+    echo "UFI Debian" > "$CONFIGFS/strings/0x409/product"
+    echo "UFI" > "$CONFIGFS/strings/0x409/manufacturer"
+    echo "0123456789" > "$CONFIGFS/strings/0x409/serialnumber"
+
     # Enable Gadget
     gc -e
     
