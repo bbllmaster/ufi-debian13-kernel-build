@@ -1,0 +1,38 @@
+# build_rootfs 安装的软件包（Debian trixie，均为仓库可用包）
+# 依据原 rootfs.img 的 357 个包裁剪；不可用的 linux-adbd-utils 用 vendored gc + android-tools-adbd 代替，
+# mobian-tweaks-common 不需要。
+systemd-sysv
+systemd-timesyncd
+openssh-server
+network-manager
+wpasupplicant
+dnsmasq
+dnsmasq-base
+modemmanager
+libqmi-utils
+libqmi-proxy
+qrtr-tools
+libqrtr1
+libqrtr-glib0
+rmtfs
+dhcpcd5
+netfilter-persistent
+iptables
+iproute2
+sudo
+curl
+ca-certificates
+kmod
+e2fsprogs
+initramfs-tools
+vim-tiny
+less
+nano
+rsync
+usbutils
+pciutils
+procps
+file
+htop
+android-tools-adbd
+firmware-linux-free

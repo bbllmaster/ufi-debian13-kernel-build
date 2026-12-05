@@ -9,7 +9,7 @@
 **编 1 个 `Image.gz` + 1 个 rootfs，拼多个 `boot*.img`（超频 / n-gps-modem 变体）。**
 
 从刷机包 `Debian13_K6.19.0-rc6-20260124/` 逆推出来的可复用构建骨架：
-**编译 1 个内核 `Image.gz` + 复用 1 个 `rootfs.img`，再和 22 个提取出来的 dtb 拼成多个 `boot*.img`。**
+**编译 1 个内核 `Image.gz` + 构建 1 个 `rootfs.img`，再和 22 个提取出来的 dtb 拼成多个 `boot*.img`。**
 
 ## 逆向结论（重要）
 
@@ -37,6 +37,11 @@ kernel-ci/
 ├── configs/ufi001c-debian13-6.19-rc6.config   从包里 /boot/config 提取的 .config
 ├── initrd.img                       从 boot.img 提取的 Debian initrd（10,507,116 B）
 ├── tools/extract_from_bootimg.py    从任意 boot.img 提取 Image.gz / dtb / initrd / cmdline
+├── rootfs/
+│   ├── build-rootfs.sh              debootstrap + overlay + 内核 deb → rootfs.img
+│   ├── packages.txt                 裁剪后的安装清单（均 trixie 可用）
+│   ├── packages.full.txt            原 rootfs 完整包清单（参考）
+│   └── files/                       原 rootfs 提取的自定义脚本/单元/NM/vendored 库
 └── dtbs/
     ├── *.dtb                        22 个提取的 dtb（6 板 × 变体）
     └── manifest.tsv                 dtb ↔ 输出 boot 名 ↔ model ↔ 是否超频 ↔ 是否有 mpss
@@ -70,18 +75,20 @@ ls out/boot-*.img
 ## GitHub Actions
 
 - 触发：Actions → `build-ufi-kernel` → Run workflow。
-- 输入：
-  - `kernel_repo`（默认 `msm8916-mainline/linux`）
-  - `kernel_ref`（默认 `wip/msm8916/6.19`；**强烈建议改成 6.19-rc6 的具体 commit SHA**，保证可复现）
-  - `localversion`（默认 `-lkiuyu-compile`）
-  - `rootfs_url`（可选：指向现成的 `rootfs.img` 下载地址；留空则只出 boot.img）
-  - `release_tag`
-- 流程：装依赖/mkbootimg → checkout 内核 → 用 `configs/*.config` 配置 → `make Image.gz` → `build-boot-imgs.sh` 生成 22 个 boot.img → 可选下载 rootfs → 发布 Release。
-- Release 产物（对齐现有刷机包）：`boot-<board>[-variant].img` ×22 + `rootfs.img`（若提供）+ `sha256sums.txt`。
+- 输入：`kernel_repo`、`kernel_ref`（**建议固定 6.19-rc6 的 commit SHA**）、`localversion`、`release_tag`。
+- 流程：装依赖 → checkout 内核 → 配置 → `make Image.gz` + `bindeb-pkg`（内核 deb）→ `build-boot-imgs.sh` 生成 22 个 boot.img → `rootfs/build-rootfs.sh`（debootstrap + 自定义 overlay + 安装内核 deb）→ 发布 Release。
+- Release 产物：`boot-<board>[-variant].img` ×22 + `rootfs.img` + `sha256sums.txt`。**不再依赖外部 rootfs 下载地址。**
 
-### rootfs.img 怎么来
-- 现成的 `rootfs.img` 是 1.1G sparse，不适合直接进 git。
-- 两种做法：① 把它上传到 GitHub Release / 对象存储，`rootfs_url` 填地址，workflow 会下载并一起发布；② 另建一个 rootfs job 用 `debootstrap` 构建（可参考 `JackA1ltman/openstick-build`），但那样得到的是通用 Debian，未必和你现在这套（含扩容脚本/密钥）完全一致。
+### build_rootfs 复刻了原 rootfs.img 里的定制
+全部从原 `rootfs.img` 提取，放在 `rootfs/files/`，构建时覆盖进新 rootfs：
+- `openstick-expanddisk-startup.{service,sh}`：首次启动自动 `resize2fs` 扩容。
+- `sim-active.service` + `sim-active.sh`、`openstick-sim-changer.sh`：开机激活 SIM / 切换。
+- `linux-adbd-utils.service` + `usr/sbin/linux-usb-gadget` + vendored `usr/bin/gc` + `libusbgx.so.2`（+`libconfig.so.9`）：USB gadget（RNDIS + adb）；adbd 用 Debian `android-tools-adbd`。
+- `usr/local/bin/restart-gc.sh`、`rc-local.service` + `/etc/rc.local`。
+- NetworkManager 三个连接：`WIFI`（AP，SSID `4G-WIFI`，192.168.69.1）、`usb`（192.168.68.1，shared）、`modem`（wwan0qmi0）。
+- `hostname=4G-wifi`、空 `/etc/fstab`（靠 cmdline PARTUUID）、root 密码 `1313144`、`PermitRootLogin yes`。
+- 软件包：`rootfs/packages.txt`（按原 357 包裁剪，均 trixie 可用）；`rootfs/packages.full.txt` 为原始完整清单参考。
+- `ufi-ssh-keygen.service`：首次启动生成 SSH host key（避免所有镜像共用同一 host key）。
 
 ## 改 dtb（例如调超频档位 / 开关 modem）
 ```bash

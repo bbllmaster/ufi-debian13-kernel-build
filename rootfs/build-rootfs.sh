@@ -1,51 +1,99 @@
 #!/usr/bin/env bash
-# 构建 baseline Debian 13 (trixie) arm64 rootfs.img（sparse）。
-# 需要 root（debootstrap/mount）。用法: ./rootfs/build-rootfs.sh out/rootfs.img [size_MB]
+# 构建 UFI Debian13 (trixie) arm64 rootfs.img（sparse），复刻原 rootfs.img 的定制。
+# 用法: ./rootfs/build-rootfs.sh out/rootfs.img [kernel_deb_dir] [size_MB]
+#   kernel_deb_dir: 含 linux-image-*.deb / linux-headers-*.deb 的目录（可选）
 set -euo pipefail
 OUT="${1:-out/rootfs.img}"
-SIZE_MB="${2:-${ROOTFS_SIZE_MB:-2048}}"
+KDEB_DIR="${2:-}"
+SIZE_MB="${3:-${ROOTFS_SIZE_MB:-2560}}"
 SUITE="${SUITE:-trixie}"
 MIRROR="${MIRROR:-http://deb.debian.org/debian}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(mktemp -d)"
 RAW="${OUT%.img}.raw"
 mkdir -p "$(dirname "$OUT")"
 
 cleanup() {
   for m in dev/pts dev proc sys; do
-    mountpoint -q "$ROOT/$m" 2>/dev/null && umount -lf "$ROOT/$m" || true
+    mountpoint -q "$ROOT/$m" 2>/dev/null && sudo umount -lf "$ROOT/$m" || true
   done
-  rm -rf "$ROOT"
+  sudo rm -rf "$ROOT"
 }
 trap cleanup EXIT
 
 echo "== debootstrap $SUITE =="
-sudo debootstrap --arch=arm64 --variant=minbase --include=ca-certificates \
-  "$SUITE" "$ROOT" "$MIRROR"
+sudo debootstrap --arch=arm64 --variant=minbase --components=main \
+  --include=ca-certificates "$SUITE" "$ROOT" "$MIRROR"
 sudo cp /etc/resolv.conf "$ROOT/etc/resolv.conf"
+
+# 禁止安装期间自动启动服务
+printf '#!/bin/sh\nexit 101\n' | sudo tee "$ROOT/usr/sbin/policy-rc.d" >/dev/null
+sudo chmod +x "$ROOT/usr/sbin/policy-rc.d"
+
+echo "== overlay custom files (scripts / units / NM / vendored libs) =="
+sudo cp -a "$HERE/files/." "$ROOT/"
+sudo chown -R root:root "$ROOT"
+# 可执行位
+for f in usr/sbin/openstick-expanddisk-startup.sh usr/sbin/sim-active.sh \
+         usr/sbin/openstick-sim-changer.sh usr/sbin/linux-usb-gadget \
+         usr/local/bin/restart-gc.sh usr/bin/gc etc/rc.local; do
+  [ -f "$ROOT/$f" ] && sudo chmod 755 "$ROOT/$f"
+done
+# NM 连接权限
+sudo chmod 600 "$ROOT"/etc/NetworkManager/system-connections/*.nmconnection 2>/dev/null || true
+
 sudo mkdir -p "$ROOT/dev/pts"
 sudo mount --bind /dev "$ROOT/dev"
 sudo mount --bind /dev/pts "$ROOT/dev/pts"
 sudo mount -t proc proc "$ROOT/proc"
 sudo mount --bind /sys "$ROOT/sys"
 
-echo "== configure rootfs =="
-sudo chroot "$ROOT" /bin/bash -c '
-set -e
+# 准备包列表
+sudo cp "$HERE/packages.txt" "$ROOT/tmp/packages.txt"
+sudo mkdir -p "$ROOT/tmp/kdebs"
+if [ -n "$KDEB_DIR" ] && ls "$KDEB_DIR"/*.deb >/dev/null 2>&1; then
+  sudo cp "$KDEB_DIR"/*.deb "$ROOT/tmp/kdebs/" || true
+fi
+
+echo "== install packages & configure rootfs =="
+sudo chroot "$ROOT" /bin/bash -euc '
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y --no-install-recommends \
-  systemd-sysv openssh-server network-manager wpasupplicant dnsmasq-base \
-  iproute2 sudo curl vim-tiny kmod less
-systemctl enable ssh NetworkManager >/dev/null 2>&1 || true
-# root 密码（与现有刷机包一致；生产请改）
-echo "root:1313144" | chpasswd
-sed -i "s/^#\?PermitRootLogin.*/PermitRootLogin yes/" /etc/ssh/sshd_config
+# 用包清单安装（去掉注释/空行）
+grep -vE "^\s*#|^\s*$" /tmp/packages.txt | xargs apt-get install -y --no-install-recommends
+
+# 禁掉构建期 initramfs 自动生成（boot.img 用固定 initrd）
+mkdir -p /etc/initramfs-tools
+echo "update_initramfs=no" > /etc/initramfs-tools/update-initramfs.conf
+
+# 安装内核 deb（如果提供）
+if ls /tmp/kdebs/*.deb >/dev/null 2>&1; then
+  dpkg -i /tmp/kdebs/*.deb || apt-get -f install -y
+fi
+
+# 系统标识
 echo "4G-wifi" > /etc/hostname
-cat > /etc/fstab <<FSTAB
-PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e / ext4 defaults,noatime 0 1
-FSTAB
-systemctl enable serial-getty@ttyMSM0.service >/dev/null 2>&1 || true
-rm -f /etc/resolv.conf
+: > /etc/fstab
+echo "root:1313144" | chpasswd
+
+# SSH
+sed -i "s/^#\?PermitRootLogin.*/PermitRootLogin yes/" /etc/ssh/sshd_config
+sed -i "s/^#\?PasswordAuthentication.*/PasswordAuthentication yes/" /etc/ssh/sshd_config
+rm -f /etc/ssh/ssh_host_*
+
+# 不保留构建机的 machine-id
+: > /etc/machine-id
+rm -f /var/lib/dbus/machine-id
+
+# 启用服务（按原 rootfs 的 wants）
+for s in ssh NetworkManager ModemManager dhcpcd wpa_supplicant qrtr-ns rmtfs \
+         linux-adbd-utils rc-local sim-active openstick-expanddisk-startup \
+         ufi-ssh-keygen serial-getty@ttyMSM0; do
+  systemctl enable "$s" >/dev/null 2>&1 || true
+done
+
+apt-get clean
+rm -rf /var/lib/apt/lists/* /tmp/packages.txt /tmp/kdebs
 '
 sudo umount -lf "$ROOT/dev/pts" "$ROOT/dev" "$ROOT/proc" "$ROOT/sys" 2>/dev/null || true
 
@@ -53,10 +101,13 @@ echo "== make ext4 image ($SIZE_MB MiB) =="
 rm -f "$RAW"
 truncate -s "${SIZE_MB}M" "$RAW"
 sudo mkfs.ext4 -q -F -d "$ROOT" "$RAW"
+sudo chown "$(id -u):$(id -g)" "$RAW" 2>/dev/null || true
+
 echo "== sparse (img2simg) =="
 if command -v img2simg >/dev/null 2>&1; then
   img2simg "$RAW" "$OUT"
+  rm -f "$RAW"
 else
-  echo "img2simg 不可用，直接输出 raw: $RAW"; OUT="$RAW"
+  echo "img2simg 不可用，输出 raw: $RAW"; OUT="$RAW"
 fi
 ls -lh "$OUT"
