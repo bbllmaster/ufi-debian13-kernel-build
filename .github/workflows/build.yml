@@ -88,13 +88,13 @@ jobs:
           # rootfs 稀疏镜像压缩
           xz -6 -T0 -k rootfs.img
           sha256sum boot-images.tar.xz rootfs.img.xz > sha256sums.txt
-          cat > README.txt <<'EOF'
-UFI Debian13 boot / rootfs（压缩包）
-- boot-images.tar.xz : 解压得到 22 个 boot-<board>[-variant].img
-    tar -xJf boot-images.tar.xz
-- rootfs.img.xz : xz -d rootfs.img.xz  -> rootfs.img (Android sparse)
-刷写(9008)：edl w boot boot-xxx.img ; edl w rootfs rootfs.img
-EOF
+          {
+            echo "UFI Debian13 boot / rootfs (compressed)"
+            echo "- boot-images.tar.xz : extract 22 boot-<board>[-variant].img"
+            echo "    tar -xJf boot-images.tar.xz"
+            echo "- rootfs.img.xz : xz -d rootfs.img.xz -> rootfs.img (Android sparse)"
+            echo "flash(9008): edl w boot boot-xxx.img ; edl w rootfs rootfs.img"
+          } > README.txt
           rm -f boot-*.img rootfs.img
           ls -lh
 
