@@ -80,8 +80,23 @@ jobs:
           chmod +x rootfs/build-rootfs.sh
           ./rootfs/build-rootfs.sh out/rootfs.img kernel-debs
 
-      - name: Checksums
-        run: sha256sum out/* | tee out/sha256sums.txt
+      - name: Compress release assets
+        run: |
+          cd out
+          # 22 个 boot 共用同一内核，用单线程固实 xz 跨文件去重（~495MB -> 数十 MB）
+          tar -cf - boot-*.img | xz -9e > boot-images.tar.xz
+          # rootfs 稀疏镜像压缩
+          xz -6 -T0 -k rootfs.img
+          sha256sum boot-images.tar.xz rootfs.img.xz > sha256sums.txt
+          cat > README.txt <<'EOF'
+UFI Debian13 boot / rootfs（压缩包）
+- boot-images.tar.xz : 解压得到 22 个 boot-<board>[-variant].img
+    tar -xJf boot-images.tar.xz
+- rootfs.img.xz : xz -d rootfs.img.xz  -> rootfs.img (Android sparse)
+刷写(9008)：edl w boot boot-xxx.img ; edl w rootfs rootfs.img
+EOF
+          rm -f boot-*.img rootfs.img
+          ls -lh
 
       - name: Publish release
         uses: softprops/action-gh-release@v2

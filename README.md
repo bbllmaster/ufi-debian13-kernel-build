@@ -77,7 +77,7 @@ ls out/boot-*.img
 - 触发：Actions → `build-ufi-kernel` → Run workflow。
 - 输入：`kernel_repo`、`kernel_ref`（**建议固定 6.19-rc6 的 commit SHA**）、`localversion`、`release_tag`。
 - 流程：装依赖 → checkout 内核 → 配置 → `make Image.gz` + `bindeb-pkg`（内核 deb）→ `build-boot-imgs.sh` 生成 22 个 boot.img → `rootfs/build-rootfs.sh`（debootstrap + 自定义 overlay + 安装内核 deb）→ 发布 Release。
-- Release 产物：`boot-<board>[-variant].img` ×22 + `rootfs.img` + `sha256sums.txt`。**不再依赖外部 rootfs 下载地址。**
+- Release 产物：`boot-images.tar.xz`（22 个 `boot*.img` 固实压缩，跨文件去重后很小）+ `rootfs.img.xz` + `sha256sums.txt` + `README.txt`。**不再依赖外部 rootfs 下载地址。**
 
 ### build_rootfs 复刻了原 rootfs.img 里的定制
 全部从原 `rootfs.img` 提取，放在 `rootfs/files/`，构建时覆盖进新 rootfs：
