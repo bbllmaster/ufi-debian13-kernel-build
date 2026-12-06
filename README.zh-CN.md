@@ -5,7 +5,7 @@
 [![build](https://github.com/bbllmaster/ufi-debian13-kernel-build/actions/workflows/build.yml/badge.svg)](https://github.com/bbllmaster/ufi-debian13-kernel-build/actions/workflows/build.yml)
 [![release](https://img.shields.io/github/v/release/bbllmaster/ufi-debian13-kernel-build?display_name=tag)](https://github.com/bbllmaster/ufi-debian13-kernel-build/releases)
 [![license](https://img.shields.io/github/license/bbllmaster/ufi-debian13-kernel-build)](LICENSE)
-![kernel](https://img.shields.io/badge/kernel-6.19-blue)
+![kernel](https://img.shields.io/badge/kernel-6.19%20%7C%207.0-blue)
 
 面向基于 MSM8916 的 4G 上网卡的 Debian 13 镜像构建器。它编译单个内核 `Image.gz`，
 从可读的设备树源码组装**多个启动镜像**，并构建 Debian `rootfs`。产物以压缩发布资源
@@ -13,6 +13,17 @@
 
 > 设计目标是：**一个内核 + 一个 rootfs + 多种启动变体**，因此同一次构建可以服务多种
 > 主板，并同时覆盖超频与非超频两种配置。
+
+## 支持的内核
+
+| 内核 | 内核 ref（`msm8916-mainline/linux`） | 配置 | Release tag |
+|---|---|---|---|
+| 6.19（默认） | `wip/msm8916/6.19` | `configs/ufi001c-debian13-6.19-rc6.config` | `v1.0.x` |
+| 7.0 | `wip/msm8916/7.0` | `configs/ufi001c-debian13-7.0.config` | `v1.1.0-linux7.0` |
+
+两种内核使用相同的设备树、启动变体、rootfs 与 deb 打包；只有内核源码和配置不同。
+7.0 的配置是把 6.19 配置在 7.0 上执行 `olddefconfig` 后提交的结果，因此两次构建
+只相差 7.0 自身要求的变化。
 
 ## 支持的设备
 
@@ -50,6 +61,13 @@ sudo ./build.sh
 ```
 
 所有产物写入 `out/`（22 个 `boot*.img`、`rootfs.img`），内核 deb 包写入 `kernel-debs/`。
+
+如需构建 Linux 7.0，把构建指向 7.0 分支与配置：
+
+```bash
+sudo KERNEL_REF=wip/msm8916/7.0 \
+  KERNEL_CONFIG="$PWD/configs/ufi001c-debian13-7.0.config" ./build.sh
+```
 
 #### 详细步骤
 
@@ -153,6 +171,64 @@ sudo ./build.sh
 - [EDL](https://github.com/bkerler/edl)（`edl` / `qdl`）
 - 可选：Android `fastboot`
 
+### 原版 Android 设备：先刷 base 包
+
+仍运行厂商 Android 固件的设备，其分区表与引导与这些镜像期望的布局不同
+（`boot` 位于扇区 `526336`，`rootfs` 位于扇区 `659456`，
+`PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e`）。需要**先刷一次** OpenStick base 包
+完成转换；之后下面的 EDL / fastboot 步骤照常适用。
+
+> **已经转换过？** 如果设备已经能启动 OpenStick/Debian，或 `edl printgpt` 显示
+> `boot` 在扇区 `526336`、`rootfs` 在 `659456`，请跳过本小节。
+
+1. 下载并解压 base 包。其中含 `flash.sh` / `flash.bat`、GPT 镜像
+   （`gpt_both0.bin`、`gpt_main0.bin`、`gpt_backup0.bin`）、`lk2nd.img`、引导/固件
+   （`aboot.bin`、`hyp.mbn`、`rpm.mbn`、`sbl1.mbn`、`tz.mbn`）、CDT
+   `sbc_1.0_8016.bin`，以及 Windows 的 `fastboot.exe` / `adb.exe`：
+
+   ```bash
+   curl -LO https://github.com/OpenStick/OpenStick/releases/download/v1/base.zip
+   unzip base.zip
+   cd base
+   ```
+
+2. 让**原厂**固件进入 fastboot（`adb reboot bootloader` 或设备对应的 fastboot 按键），
+   然后运行包内脚本 — Linux / macOS：
+
+   ```bash
+   sudo ./flash.sh
+   ```
+
+   Windows 下运行 `flash.bat`（使用包内 `fastboot.exe`）。脚本会：
+
+   - 擦除 `boot` 并临时刷入 `lk2nd.img`，重启进 fastboot —— 下面的
+     `fastboot oem dump` 备份是 lk2nd 的功能，原厂 aboot 没有；
+   - 用 `fastboot oem dump` + `get_staged` 把 `fsc`、`fsg`、`modemst1`、`modemst2`
+     导出为脚本旁的 `fsc.bin`、`fsg.bin`、`modemst1.bin`、`modemst2.bin` —— 这些是
+     每台设备独有的 modem 校准数据，**请另存备份**；
+   - `fastboot flash partition gpt_both0.bin` —— 换成 OpenStick 分区表。表中 `boot`
+     为 `526336`–`657407`（131072 扇区），`rootfs` 从 `659456` 开始且**长度为 0**，
+     即 grow-to-end 标记，由 bootloader 在刷写时按真实 eMMC 展开；
+   - 恢复 `hyp`、`rpm`、`sbl1`、`tz`、`fsc`、`fsg`、`modemst1`、`modemst2`，再刷
+     `aboot.bin` 与 CDT `sbc_1.0_8016.bin`；
+   - 擦除 `boot`、`rootfs` 并重启。
+
+   脚本会重启两次、每次间隔 5 秒；保持连接，直到它打印
+   `all done please flash your os!`。
+
+3. 刷本项目镜像前，确认新布局：
+
+   ```bash
+   fastboot getvar partition-size:boot      # 期望 0x4000000（131072 扇区 = 64 MiB）
+   fastboot getvar partition-size:rootfs    # 必须非 0
+   ```
+
+   EDL 下用 `edl printgpt` 做同样检查 —— `boot` 在 `526336`，`rootfs` 在 `659456`。
+   如果 `rootfs` 仍为 0，说明 GPT 没展开；在原厂 bootloader 还在时重跑
+   `fastboot flash partition gpt_both0.bin`。
+
+4. 继续下面的 [步骤](#步骤) 刷 `boot-<board>.img` 与 `rootfs.img`。
+
 ### 步骤
 
 1. 进入 Qualcomm EDL (9008) 模式（开机时按住 EDL 键）。
@@ -208,6 +284,36 @@ sudo ./build.sh
 - USB 标识：gadget 上报 `18d1:4ee7`（Nexus/Pixel 充电 + 调试），产品字符串为
   `UFI Debian`，因此 `lsusb` 不再显示误导性的 "Nexus 4 (fastboot)" 名称。`adb` 仍可
   正常工作（它匹配 ADB 接口，而非 VID/PID）。
+
+### USB role（host / device）
+
+设备使用 chipidea（`ci_hdrc`）双角色控制器。上游 v6.19、v7.0、v7.4-rc5 都在
+`drivers/usb/chipidea/core.c` 中保留 `DEVICE_ATTR_RW(role)`，并在设备树带
+`usb-role-switch` 时注册 `usb_role_switch`（`allow_userspace_control = true`），
+`dtbs/` 已经设置。因此 7.0 上两套接口都存在：
+
+| 用途 | 接口 | 取值 |
+|---|---|---|
+| 推荐：查询/切换 | `/sys/class/usb_role/ci_hdrc.0-role-switch/role` | `none`、`host`、`device` |
+| 兼容回退 | `/sys/class/udc/ci_hdrc.0/device/driver/ci_hdrc.0/role` | `host`、`gadget` |
+
+`usb-role` 优先使用 role switch，在旧设备树上回退到旧属性：
+
+```bash
+usb-role get          # host | device | none
+usb-role host         # USB host：U 盘、键盘、集线器
+usb-role device       # gadget：RNDIS + adb
+```
+
+`restart-gc.sh` 使用同一个工具，因此 6.19 上的热插拔行为不变。
+`/sys/class/extcon/extconN/state` 仍上报 PM8916 的 VBUS/ID 状态（只读）；下次插拔会
+重新按线缆状态设置 role，因此手动切换是临时的。
+
+回归测试（模拟 sysfs，无需硬件）：
+
+```bash
+tests/usb-role-test.sh
+```
 
 ## 发布资源
 
