@@ -160,7 +160,7 @@ Files under [`rootfs/files/`](rootfs/files) are copied over the freshly bootstra
 - `openstick-expanddisk-startup.{service,sh}` — resize the root filesystem on first boot
 - `sim-active.service`, `sim-active.sh`, `openstick-sim-changer.sh` — SIM activation/selection
 - `linux-adbd-utils.service`, `usr/sbin/linux-usb-gadget`, `usr/bin/gc` — USB gadget (RNDIS + adb)
-- `usr/local/bin/restart-gc.sh`, `rc-local.service`, `/etc/rc.local`
+- `usr/local/bin/restart-gc.sh`, `usr/local/bin/usb-role`, `rc-local.service`, `/etc/rc.local`
 - NetworkManager connections: `WIFI` (AP), `usb`, `modem`
 - `ufi-ssh-keygen.service` — generate per-device SSH host keys on first boot
 
@@ -248,6 +248,36 @@ you change the 6.19 config.
 - USB identity: the gadget advertises `18d1:4ee7` (Nexus/Pixel charging + debug) with product
   string `UFI Debian`, so `lsusb` no longer shows the misleading "Nexus 4 (fastboot)" name.
   `adb` keeps working (it matches the ADB interface, not the VID/PID).
+
+### USB role (host / device)
+
+The stick uses the chipidea (`ci_hdrc`) dual-role controller. Upstream v6.19, v7.0 and
+v7.4-rc5 all keep `DEVICE_ATTR_RW(role)` in `drivers/usb/chipidea/core.c` and register a
+`usb_role_switch` (`allow_userspace_control = true`) when the DT node has `usb-role-switch`,
+which `dtbs/` already sets. So both interfaces exist on 7.0:
+
+| Purpose | Interface | Values |
+|---|---|---|
+| preferred query/switch | `/sys/class/usb_role/ci_hdrc.0-role-switch/role` | `none`, `host`, `device` |
+| legacy fallback | `/sys/class/udc/ci_hdrc.0/device/driver/ci_hdrc.0/role` | `host`, `gadget` |
+
+`usb-role` prefers the role switch and falls back to the legacy attribute on older DTs:
+
+```bash
+usb-role get          # host | device | none
+usb-role host         # USB host: U disk, keyboard, hub
+usb-role device       # gadget: RNDIS + adb
+```
+
+`restart-gc.sh` uses the same helper, so hotplug handling is unchanged on 6.19.
+`/sys/class/extcon/extconN/state` still reports the PM8916 VBUS/ID state (read-only);
+the next plug/unplug re-asserts the cable-derived role, so a manual switch is temporary.
+
+Regression test (fake sysfs trees, no hardware needed):
+
+```bash
+tests/usb-role-test.sh
+```
 
 ## Release assets
 
