@@ -257,6 +257,14 @@
 		};
 	};
 
+	opp_table_a53pll: opp-table-a53pll {
+		compatible = "operating-points-v2";
+
+		opp-998400000 {
+			opp-hz = /bits/ 64 <0x00 0x3b826000>;
+		};
+	};
+
 	firmware {
 
 		scm {
@@ -2725,6 +2733,7 @@
 			#clock-cells = <0x00>;
 			clocks = <0x1b>;
 			clock-names = "xo";
+			operating-points-v2 = <&opp_table_a53pll>;
 			phandle = <0x91>;
 		};
 
