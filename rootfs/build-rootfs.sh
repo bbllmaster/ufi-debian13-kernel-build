@@ -104,6 +104,9 @@ done
   for m in /lib/modules/*; do [ -d "$m" ] && echo "kernel=$(basename "$m")"; done
 } > /etc/ufi-image
 
+# 恢复：on-device 安装新内核时自动生成 initrd（供 99-repack-bootimg 使用）
+echo "update_initramfs=all" > /etc/initramfs-tools/update-initramfs.conf
+
 apt-get clean
 rm -rf /var/lib/apt/lists/* /tmp/packages.txt /tmp/kdebs
 '
