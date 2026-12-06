@@ -12,6 +12,10 @@ BOOT="/dev/disk/by-partlabel/boot"
 [ -e "$BOOT" ] || { echo "repack-bootimg: $BOOT not found, skip"; exit 0; }
 
 INITRD="/boot/initrd.img-$VERSION"
+if [ ! -f "$INITRD" ]; then
+  echo "repack-bootimg: generating initrd for $VERSION"
+  update-initramfs -c -k "$VERSION" || true
+fi
 [ -f "$INITRD" ] || { echo "repack-bootimg: $INITRD missing, skip"; exit 0; }
 
 if [ -x /usr/lib/ufi/repack-bootimg.py ]; then

@@ -37,7 +37,7 @@ sudo chown -R root:root "$ROOT"
 for f in usr/sbin/openstick-expanddisk-startup.sh usr/sbin/sim-active.sh \
          usr/sbin/openstick-sim-changer.sh usr/sbin/linux-usb-gadget \
          usr/local/bin/restart-gc.sh usr/local/bin/usb-role usr/bin/gc etc/rc.local \
-         etc/kernel/postinst.d/99-repack-bootimg usr/lib/ufi/repack-bootimg.py; do
+         etc/kernel/postinst.d/zz-repack-bootimg usr/lib/ufi/repack-bootimg.py; do
   [ -f "$ROOT/$f" ] && sudo chmod 755 "$ROOT/$f"
 done
 # NM 连接权限
@@ -104,7 +104,7 @@ done
   for m in /lib/modules/*; do [ -d "$m" ] && echo "kernel=$(basename "$m")"; done
 } > /etc/ufi-image
 
-# 恢复：on-device 安装新内核时自动生成 initrd（供 99-repack-bootimg 使用）
+# 恢复：on-device 安装新内核时自动生成 initrd（供 zz-repack-bootimg 使用）
 echo "update_initramfs=all" > /etc/initramfs-tools/update-initramfs.conf
 
 apt-get clean

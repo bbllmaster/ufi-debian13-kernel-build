@@ -318,7 +318,7 @@ tests/usb-role-test.sh
 ### 内核升级（deb）
 
 安装新的 `linux-image` / `linux-headers` 包会更新 `/boot` 与 `/lib/modules`，并重新生成
-initrd。随后 `99-repack-bootimg` 钩子会用**新内核 + 当前 boot 分区里的 dtb + 新 initrd**
+initrd。随后 `zz-repack-bootimg` 钩子会用**新内核 + 当前 boot 分区里的 dtb + 新 initrd**
 重新打包 Android boot 分区（p12）并写回——复用当前 dtb 可以保留板型和超频/gps-modem
 变体。重启后生效：
 

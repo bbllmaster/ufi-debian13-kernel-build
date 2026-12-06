@@ -348,7 +348,7 @@ tests/usb-role-test.sh
 ### Kernel upgrade (deb)
 
 Installing a new `linux-image` / `linux-headers` package updates `/boot` and `/lib/modules`
-and regenerates the initrd. The `99-repack-bootimg` hook then rebuilds the Android boot
+and regenerates the initrd. The `zz-repack-bootimg` hook then rebuilds the Android boot
 partition (`p12`) with the new kernel, the **dtb currently in the boot partition** (so the
 board and its overclock / gps-modem variant are preserved) and the new initrd, and writes it
 back. Reboot to switch kernels:
