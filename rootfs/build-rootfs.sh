@@ -36,7 +36,8 @@ sudo chown -R root:root "$ROOT"
 # 可执行位
 for f in usr/sbin/openstick-expanddisk-startup.sh usr/sbin/sim-active.sh \
          usr/sbin/openstick-sim-changer.sh usr/sbin/linux-usb-gadget \
-         usr/local/bin/restart-gc.sh usr/local/bin/usb-role usr/bin/gc etc/rc.local; do
+         usr/local/bin/restart-gc.sh usr/local/bin/usb-role usr/bin/gc etc/rc.local \
+         etc/kernel/postinst.d/99-repack-bootimg usr/lib/ufi/repack-bootimg.py; do
   [ -f "$ROOT/$f" ] && sudo chmod 755 "$ROOT/$f"
 done
 # NM 连接权限

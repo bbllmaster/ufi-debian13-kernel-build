@@ -23,6 +23,7 @@ sudo
 curl
 ca-certificates
 kmod
+python3-minimal
 e2fsprogs
 initramfs-tools
 vim-tiny

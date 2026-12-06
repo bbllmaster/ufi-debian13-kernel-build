@@ -1,0 +1,24 @@
+#!/bin/sh
+# 安装新 linux-image 时自动重打包 boot 分区（p12）。
+# 复用当前 boot 分区里的 dtb，保留板型 / 超频 / gps-modem 变体。
+set -e
+VERSION="$1"
+KERNEL_IMAGE="$2"
+
+[ -n "$VERSION" ] || exit 0
+[ -f "$KERNEL_IMAGE" ] || exit 0
+
+BOOT="/dev/disk/by-partlabel/boot"
+[ -e "$BOOT" ] || { echo "repack-bootimg: $BOOT not found, skip"; exit 0; }
+
+INITRD="/boot/initrd.img-$VERSION"
+[ -f "$INITRD" ] || { echo "repack-bootimg: $INITRD missing, skip"; exit 0; }
+
+if [ -x /usr/lib/ufi/repack-bootimg.py ]; then
+  /usr/lib/ufi/repack-bootimg.py "$BOOT" "$KERNEL_IMAGE" "$INITRD" \
+    && echo "repack-bootimg: boot partition updated for $VERSION" \
+    || echo "repack-bootimg: FAILED for $VERSION (boot partition unchanged)"
+else
+  echo "repack-bootimg: helper missing, skip"
+fi
+exit 0

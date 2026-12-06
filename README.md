@@ -345,6 +345,22 @@ Regression test (fake sysfs trees, no hardware needed):
 tests/usb-role-test.sh
 ```
 
+### Kernel upgrade (deb)
+
+Installing a new `linux-image` / `linux-headers` package updates `/boot` and `/lib/modules`
+and regenerates the initrd. The `99-repack-bootimg` hook then rebuilds the Android boot
+partition (`p12`) with the new kernel, the **dtb currently in the boot partition** (so the
+board and its overclock / gps-modem variant are preserved) and the new initrd, and writes it
+back. Reboot to switch kernels:
+
+```bash
+dpkg -i linux-image-*.deb linux-headers-*.deb
+reboot
+```
+
+Keep the previous kernel's deb and boot image as a fallback. If the hook cannot find the boot
+partition or initrd it logs a warning and leaves the partition untouched.
+
 ## Release assets
 
 | Asset | Description |
