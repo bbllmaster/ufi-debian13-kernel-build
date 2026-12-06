@@ -17,7 +17,7 @@ on:
         default: '6.19'
       localversion:
         description: 'CONFIG_LOCALVERSION'
-        default: '-lkiuyu-compile'
+        default: '-bl-compile'
       release_tag:
         description: 'Release tag'
         default: ''
@@ -35,7 +35,7 @@ jobs:
       KERNEL_REF: ${{ github.event.inputs.kernel_ref || 'wip/msm8916/6.19' }}
       KERNEL_CONFIG: ${{ github.event.inputs.kernel_config || 'configs/ufi001c-debian13-6.19-rc6.config' }}
       INPUT_LABEL: ${{ github.event.inputs.kernel_label }}
-      LOCALVERSION: ${{ github.event.inputs.localversion || '-lkiuyu-compile' }}
+      LOCALVERSION: ${{ github.event.inputs.localversion || '-bl-compile' }}
     steps:
       - name: Checkout build repo
         uses: actions/checkout@v4
@@ -78,6 +78,8 @@ jobs:
           echo "config: ${KERNEL_CONFIG}"
           cp "${KERNEL_CONFIG}" linux-src/.config
           cd linux-src
+          # 源码树自带的 localversion / .scmversion 会再追加一次，导致版本串重复
+          rm -f localversion .scmversion
           sed -i "s|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=\"${LOCALVERSION}\"|" .config
           make ARCH=arm64 CC=gcc-14 HOSTCC=gcc-14 olddefconfig
           KVER="$(make -s ARCH=arm64 kernelversion)"

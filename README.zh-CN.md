@@ -97,7 +97,7 @@ sudo KERNEL_REF=wip/msm8916/7.0 \
    # export CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc
 
    cp ../configs/ufi001c-debian13-6.19-rc6.config .config
-   sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-lkiuyu-compile"/' .config
+   sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-bl-compile"/' .config
    make olddefconfig
    make -j"$(nproc)" Image.gz
    make -j"$(nproc)" KDEB_PKGVERSION=1.0.0 KBUILD_DEBARCH=arm64 bindeb-pkg
@@ -124,7 +124,7 @@ sudo KERNEL_REF=wip/msm8916/7.0 \
 1. Fork 本仓库。
 2. 打开 **build-ufi-kernel** workflow，点击 **Run workflow**。
    - `kernel_repo` / `kernel_ref` —— 内核源码与 ref（建议使用 commit SHA 以保证可复现）
-   - `localversion` —— `CONFIG_LOCALVERSION`（默认 `-lkiuyu-compile`）
+   - `localversion` —— `CONFIG_LOCALVERSION`（默认 `-bl-compile`）
    - `release_tag` —— 要发布的 release tag（例如 `v1.0.0`）
 3. 运行结束后，从生成的 **Release** 中下载构建产物。
 

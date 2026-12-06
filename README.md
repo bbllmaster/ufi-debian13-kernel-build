@@ -100,7 +100,7 @@ sudo KERNEL_REF=wip/msm8916/7.0 \
    # export CROSS_COMPILE=aarch64-linux-gnu- CC=aarch64-linux-gnu-gcc
 
    cp ../configs/ufi001c-debian13-6.19-rc6.config .config   # 7.0: configs/ufi001c-debian13-7.0.config
-   sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-lkiuyu-compile"/' .config
+   sed -i 's/^CONFIG_LOCALVERSION=.*/CONFIG_LOCALVERSION="-bl-compile"/' .config
    make olddefconfig
    make -j"$(nproc)" Image.gz
    make -j"$(nproc)" KDEB_PKGVERSION=1.0.0 KBUILD_DEBARCH=arm64 bindeb-pkg
@@ -129,7 +129,7 @@ sudo KERNEL_REF=wip/msm8916/7.0 \
    - `kernel_repo` / `kernel_ref` — kernel source and ref (use a commit SHA for reproducibility)
    - `kernel_config` — config file in this repo (default: the 6.19 config)
    - `kernel_label` — kernel version used for the release name and for a version check
-   - `localversion` — `CONFIG_LOCALVERSION` (default `-lkiuyu-compile`)
+   - `localversion` — `CONFIG_LOCALVERSION` (default `-bl-compile`)
    - `release_tag` — release tag to publish (e.g. `v1.0.0`, `v1.1.0-linux7.0`)
 3. When the run finishes, download the assets from the created **Release**.
 
