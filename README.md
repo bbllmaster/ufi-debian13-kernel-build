@@ -191,9 +191,73 @@ you change the 6.19 config.
 ### Prerequisites
 
 - [EDL](https://github.com/bkerler/edl) (`edl` / `qdl`)
-- Optional: Android `fastboot`
+- Android `fastboot` (needed for the base-package step on stock devices)
+
+### Stock Android devices: flash the base package first
+
+Devices still running the vendor Android firmware use a different partition table and
+bootloader than the layout these images expect (`boot` at sector `526336`, `rootfs` at
+sector `659456`, `PARTUUID=a7ab80e8-e9d1-e8cd-f157-93f69b1d141e`). Flash the OpenStick base
+package **once** to convert them; afterwards the EDL / fastboot steps below apply unchanged.
+
+> **Already converted?** If the device already boots OpenStick/Debian, or `edl printgpt`
+> shows `boot` at sector `526336` and `rootfs` at `659456`, skip this entire subsection.
+
+1. Download and unpack the base package. It contains `flash.sh` / `flash.bat`, the GPT images
+   (`gpt_both0.bin`, `gpt_main0.bin`, `gpt_backup0.bin`), `lk2nd.img`, the bootloader/firmware
+   blobs (`aboot.bin`, `hyp.mbn`, `rpm.mbn`, `sbl1.mbn`, `tz.mbn`), the CDT
+   `sbc_1.0_8016.bin`, plus Windows `fastboot.exe` / `adb.exe`:
+
+   ```bash
+   curl -LO https://github.com/OpenStick/OpenStick/releases/download/v1/base.zip
+   unzip base.zip
+   cd base
+   ```
+
+2. Put the **stock** firmware into fastboot mode (`adb reboot bootloader`, or the device's
+   fastboot key combination), then run the bundled script — Linux / macOS:
+
+   ```bash
+   sudo ./flash.sh
+   ```
+
+   On Windows run `flash.bat` instead (it uses the bundled `fastboot.exe`). The script:
+
+   - erases `boot` and flashes `lk2nd.img` there temporarily, then reboots to fastboot — the
+     `fastboot oem dump` backup calls below are an lk2nd feature, not part of the stock aboot;
+   - dumps `fsc`, `fsg`, `modemst1`, `modemst2` with `fastboot oem dump` + `get_staged` into
+     `fsc.bin`, `fsg.bin`, `modemst1.bin`, `modemst2.bin` next to the script — these are
+     per-device modem calibration data, **copy them somewhere safe**;
+   - `fastboot flash partition gpt_both0.bin` — replaces the GPT with the OpenStick layout.
+     In the shipped table `boot` is `526336`–`657407` (131072 sectors) and `rootfs` starts at
+     `659456` with a **zero length**, i.e. it is a grow-to-end marker that the bootloader sizes
+     to the real eMMC during this flash;
+   - restores `hyp`, `rpm`, `sbl1`, `tz`, `fsc`, `fsg`, `modemst1`, `modemst2`, then flashes
+     `aboot.bin` and the CDT `sbc_1.0_8016.bin`;
+   - erases `boot` and `rootfs` and reboots.
+
+   The script reboots the device twice with 5 s pauses; keep it connected until it prints
+   `all done please flash your os!`.
+
+3. Verify the new layout before flashing this project's images:
+
+   ```bash
+   fastboot getvar partition-size:boot      # expect 0x4000000 (131072 sectors = 64 MiB)
+   fastboot getvar partition-size:rootfs    # must be non-zero
+   ```
+
+   From EDL the same check is `edl printgpt` — `boot` at `526336`, `rootfs` at `659456`.
+   If `rootfs` still reports a zero size the GPT was not expanded; re-run
+   `fastboot flash partition gpt_both0.bin` while the stock bootloader is still in place.
+
+4. Continue with [Steps](#steps) below to flash `boot-<board>.img` and `rootfs.img`.
 
 ### Steps
+
+> Stock Android devices must complete
+> [the base package](#stock-android-devices-flash-the-base-package-first) first. If the base
+> script already dumped `fsc` / `fsg` / `modemst1` / `modemst2`, the EDL backup in step 2 is
+> optional.
 
 1. Enter Qualcomm EDL (9008) mode (hold the EDL key while powering on).
 2. Back up the original partitions (skip if you already have them):
