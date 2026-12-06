@@ -20,6 +20,7 @@ fi
 
 echo "== build kernel =="
 cd "$WORK/linux"
+rm -f localversion .scmversion
 cp "$KERNEL_CONFIG" .config
 sed -i "s|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=\"$LOCALVERSION\"|" .config
 make ARCH=arm64 CC="$CC" HOSTCC="$HOSTCC" olddefconfig
