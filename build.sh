@@ -1,11 +1,12 @@
 #!/usr/bin/env bash
 # 一键构建：内核 Image.gz + 内核 deb + 22 个 boot.img + rootfs.img
 # 用法: ./build.sh
-# 可用环境变量: KERNEL_REPO KERNEL_REF LOCALVERSION CC HOSTCC WORK
+# 可用环境变量: KERNEL_REPO KERNEL_REF KERNEL_CONFIG LOCALVERSION CC HOSTCC WORK
 set -euo pipefail
 ROOT="$(cd "$(dirname "$0")" && pwd)"
 KERNEL_REPO="${KERNEL_REPO:-https://github.com/msm8916-mainline/linux.git}"
 KERNEL_REF="${KERNEL_REF:-wip/msm8916/6.19}"
+KERNEL_CONFIG="${KERNEL_CONFIG:-$ROOT/configs/ufi001c-debian13-6.19-rc6.config}"
 LOCALVERSION="${LOCALVERSION:--lkiuyu-compile}"
 CC="${CC:-gcc}"
 HOSTCC="${HOSTCC:-gcc}"
@@ -19,7 +20,7 @@ fi
 
 echo "== build kernel =="
 cd "$WORK/linux"
-cp "$ROOT/configs/ufi001c-debian13-6.19-rc6.config" .config
+cp "$KERNEL_CONFIG" .config
 sed -i "s|^CONFIG_LOCALVERSION=.*|CONFIG_LOCALVERSION=\"$LOCALVERSION\"|" .config
 make ARCH=arm64 CC="$CC" HOSTCC="$HOSTCC" olddefconfig
 make ARCH=arm64 CC="$CC" HOSTCC="$HOSTCC" -j"$(nproc)" Image.gz
