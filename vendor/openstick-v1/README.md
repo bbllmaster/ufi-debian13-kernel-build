@@ -52,8 +52,10 @@ bytes were uploaded here and downloaded back and re-hashed; all three sets agree
 
 ## Optional installable firmware packages
 
-`firmware-sp970.zip` and `firmware-ufi001c.zip` can be repackaged into mutually
-exclusive Debian packages for on-demand installation. See
+`firmware-sp970.zip`, `firmware-ufi001c.zip` and a locally generated
+`firmware-ufi001b.zip` can be repackaged into mutually exclusive Debian
+packages for on-demand installation. The ufi001b zip is not mirrored in the
+Release; its checksum is in `SHA256SUMS.local.txt`. See
 [FIRMWARE-DEBS.md](FIRMWARE-DEBS.md) and `tools/build-firmware-debs.sh`.
 
 ## Provenance

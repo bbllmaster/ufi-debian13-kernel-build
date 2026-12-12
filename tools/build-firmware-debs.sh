@@ -10,28 +10,35 @@ HERE="$(cd "$(dirname "$0")/.." && pwd)"
 VENDOR="$HERE/vendor/openstick-v1"
 ZIP_DIR="${1:-${ZIP_DIR:-$VENDOR}}"
 OUT="${OUT:-$HERE/out/firmware-debs}"
-BOARDS="${BOARDS:-sp970 ufi001c}"
+BOARDS="${BOARDS:-sp970 ufi001c ufi001b}"
 VERSION="${VERSION:-1.0.0}"
 RELEASE_TAG="${RELEASE_TAG:-vendor-openstick-v1}"
 RELEASE_BASE="https://github.com/bbllmaster/ufi-debian13-kernel-build/releases/download/$RELEASE_TAG"
 RELEASE_SHA="$VENDOR/SHA256SUMS.txt"
+LOCAL_SHA="$VENDOR/SHA256SUMS.local.txt"
 
 command -v curl >/dev/null 2>&1 || { echo "ERROR: curl 未安装"; exit 1; }
 command -v dpkg-deb >/dev/null 2>&1 || { echo "ERROR: dpkg-deb 未安装"; exit 1; }
 command -v python3 >/dev/null 2>&1 || { echo "ERROR: python3 未安装"; exit 1; }
 [ -f "$RELEASE_SHA" ] || { echo "ERROR: 缺少 $RELEASE_SHA"; exit 1; }
+[ -f "$LOCAL_SHA" ] || { echo "ERROR: 缺少 $LOCAL_SHA"; exit 1; }
 
 mkdir -p "$OUT" "$ZIP_DIR"
 
 for board in $BOARDS; do
   zip="$ZIP_DIR/firmware-$board.zip"
   if [ ! -f "$zip" ]; then
-    echo "downloading firmware-$board.zip ..."
-    curl -fL --retry 2 -o "$zip" "$RELEASE_BASE/firmware-$board.zip"
+    if grep -q " firmware-$board\.zip\$" "$RELEASE_SHA"; then
+      echo "downloading firmware-$board.zip ..."
+      curl -fL --retry 2 -o "$zip" "$RELEASE_BASE/firmware-$board.zip"
+    else
+      echo "ERROR: $zip 不存在，且 Release 未镜像该资产；请放入 ZIP_DIR" >&2
+      exit 1
+    fi
   fi
 
-  expected="$(awk -v f="firmware-$board.zip" '$2 == f { print $1 }' "$RELEASE_SHA")"
-  [ -n "$expected" ] || { echo "ERROR: SHA256SUMS.txt 缺少 firmware-$board.zip"; exit 1; }
+  expected="$(cat "$RELEASE_SHA" "$LOCAL_SHA" | awk -v f="firmware-$board.zip" '$2 == f { print $1 }')"
+  [ -n "$expected" ] || { echo "ERROR: 校验清单缺少 firmware-$board.zip"; exit 1; }
   actual="$(sha256sum "$zip" | awk '{ print $1 }')"
   [ "$actual" = "$expected" ] || { echo "ERROR: firmware-$board.zip 校验失败"; exit 1; }
 
