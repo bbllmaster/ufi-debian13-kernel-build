@@ -50,6 +50,12 @@ bb300d6f29a43982d14633254c7de3c810490c5b7f6a206a20c47922ac1802dc  firmware-ufi00
 These hashes were computed on the bytes downloaded from upstream, then the same
 bytes were uploaded here and downloaded back and re-hashed; all three sets agree.
 
+## Optional installable firmware packages
+
+`firmware-sp970.zip` and `firmware-ufi001c.zip` can be repackaged into mutually
+exclusive Debian packages for on-demand installation. See
+[FIRMWARE-DEBS.md](FIRMWARE-DEBS.md) and `tools/build-firmware-debs.sh`.
+
 ## Provenance
 
 See `PROVENANCE.txt` inside the Release for the per-file source URL, fetch
