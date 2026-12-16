@@ -18,7 +18,7 @@ setup() {
     mount -t functionfs adb /dev/usb-ffs/adb
     
     # Fire Up Adbd
-    adbd -D &
+    adbd &
     # (hack) wait adbd setup
     sleep 1
 	

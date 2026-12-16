@@ -12,6 +12,7 @@ ssid=4G-WIFI
 
 [wifi-security]
 key-mgmt=wpa-psk
+pmf=1
 psk=12345678
 
 [ipv4]

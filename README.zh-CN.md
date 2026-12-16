@@ -141,10 +141,12 @@ sudo KERNEL_REF=wip/msm8916/7.0 \
 
 - `openstick-expanddisk-startup.{service,sh}` —— 首次启动时扩展根文件系统
 - `sim-active.service`, `sim-active.sh`, `openstick-sim-changer.sh` —— SIM 卡激活/选择
-- `linux-adbd-utils.service`, `usr/sbin/linux-usb-gadget`, `usr/bin/gc` —— USB gadget（RNDIS + adb）
-- `usr/local/bin/restart-gc.sh`, `rc-local.service`, `/etc/rc.local`
-- 网络管理器连接：`WIFI`（AP）、`usb`、`modem`
+- `usr/lib/ufi/adbd-usb-gadget`（覆盖包内同名脚本）、`adbd.service` —— 单个 configfs gadget 同时提供 ADB + RNDIS。旧的 `linux-adbd-utils.service` 竞争同一个 `g1` gadget，已禁用；其脚本 `usr/sbin/linux-usb-gadget` + `usr/bin/gc` 保留为修复后的回退（`adbd &`，不是 `adbd -D`）。
+- `usr/local/bin/restart-gc.sh`, `usr/local/bin/usb-role`, `rc-local.service`, `/etc/rc.local`
+- 网络管理器连接：`WIFI`（AP，必须带 `pmf=1`，否则 wpa_supplicant AP 模式报 `key setting validation failed`）、`usb`、`modem`
 - `ufi-ssh-keygen.service` —— 首次启动时为每台设备生成 SSH 主机密钥
+
+> rootfs 注意：`dnsmasq.service` 已禁用（NetworkManager 会自带 dnsmasq 占用 53 端口）；新版 `adbd` 不认 `-D` 参数，启动 gadget 时必须用不带参数的 `adbd &` 或改由 `adbd.service` 管理。
 
 ### 启动变体与设备树
 

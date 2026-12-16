@@ -37,7 +37,8 @@ sudo chown -R root:root "$ROOT"
 for f in usr/sbin/openstick-expanddisk-startup.sh usr/sbin/sim-active.sh \
          usr/sbin/openstick-sim-changer.sh usr/sbin/linux-usb-gadget \
          usr/local/bin/restart-gc.sh usr/local/bin/usb-role usr/bin/gc etc/rc.local \
-         etc/kernel/postinst.d/zz-repack-bootimg usr/lib/ufi/repack-bootimg.py; do
+         etc/kernel/postinst.d/zz-repack-bootimg usr/lib/ufi/repack-bootimg.py \
+         usr/lib/ufi/adbd-usb-gadget; do
   [ -f "$ROOT/$f" ] && sudo chmod 755 "$ROOT/$f"
 done
 # NM 连接权限
@@ -89,9 +90,17 @@ rm -f /etc/ssh/ssh_host_*
 : > /etc/machine-id
 rm -f /var/lib/dbus/machine-id
 
+# 用修复版替换包的 adbd-usb-gadget（同时配置 ADB + RNDIS，供 adbd.service 使用）
+install -m 755 /usr/lib/ufi/adbd-usb-gadget /usr/lib/android-sdk/platform-tools/adbd-usb-gadget
+
 # 启用服务（按原 rootfs 的 wants）
+# adbd.service 负责 USB gadget（ADB + RNDIS）；旧的 linux-adbd-utils.service 会抢占同一 gadget，禁用；
+# dnsmasq.service 与 NetworkManager 自带 dnsmasq 抢 53 端口，禁用。
+systemctl disable linux-adbd-utils dnsmasq >/dev/null 2>&1 || true
+rm -f /etc/systemd/system/multi-user.target.wants/linux-adbd-utils.service \
+      /etc/systemd/system/multi-user.target.wants/dnsmasq.service
 for s in ssh NetworkManager ModemManager dhcpcd wpa_supplicant qrtr-ns rmtfs \
-         linux-adbd-utils rc-local sim-active openstick-expanddisk-startup \
+         adbd rc-local sim-active openstick-expanddisk-startup \
          ufi-ssh-keygen serial-getty@ttyMSM0; do
   systemctl enable "$s" >/dev/null 2>&1 || true
 done

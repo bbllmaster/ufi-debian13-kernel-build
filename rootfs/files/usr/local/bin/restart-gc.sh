@@ -7,7 +7,7 @@ ROLE="$("$DIR/usb-role" get 2>/dev/null)"
 if [ "$ROLE" = "device" ] || [ "$ROLE" = "gadget" ]
 then
 	logger "Hotplug event: remove,gc restart"
-	systemctl restart linux-adbd-utils
+	systemctl restart adbd
 fi
 
 exit 0

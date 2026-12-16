@@ -161,10 +161,12 @@ Files under [`rootfs/files/`](rootfs/files) are copied over the freshly bootstra
 
 - `openstick-expanddisk-startup.{service,sh}` — resize the root filesystem on first boot
 - `sim-active.service`, `sim-active.sh`, `openstick-sim-changer.sh` — SIM activation/selection
-- `linux-adbd-utils.service`, `usr/sbin/linux-usb-gadget`, `usr/bin/gc` — USB gadget (RNDIS + adb)
+- `usr/lib/ufi/adbd-usb-gadget` (installed over the package copy), `adbd.service` — USB gadget (ADB + RNDIS) in a single configfs gadget. `linux-adbd-utils.service` is disabled because it competes for the same `g1` gadget; its helper `usr/sbin/linux-usb-gadget` + `usr/bin/gc` are kept as a fixed fallback (`adbd &`, not `adbd -D`).
 - `usr/local/bin/restart-gc.sh`, `usr/local/bin/usb-role`, `rc-local.service`, `/etc/rc.local`
-- NetworkManager connections: `WIFI` (AP), `usb`, `modem`
+- NetworkManager connections: `WIFI` (AP, `pmf=1` is required or wpa_supplicant AP mode fails with `key setting validation failed`), `usb`, `modem`
 - `ufi-ssh-keygen.service` — generate per-device SSH host keys on first boot
+
+> Rootfs notes: `dnsmasq.service` is disabled (NetworkManager starts its own dnsmasq on port 53); the new `adbd` rejects the `-D` flag, so gadget startup must run plain `adbd &` or use `adbd.service`.
 
 ### Boot variants and device trees
 
