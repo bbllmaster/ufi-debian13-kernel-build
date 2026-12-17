@@ -1,0 +1,12 @@
+[Unit]
+Description=Set unique Wi-Fi AP SSID and hostname from wlan0 MAC
+After=local-fs.target
+Before=NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/sbin/ufi-wifi-identity.sh
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

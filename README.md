@@ -296,7 +296,7 @@ package **once** to convert them; afterwards the EDL / fastboot steps below appl
 ## Post-Install
 
 - Network
-  - Wi-Fi AP: SSID `4G-WIFI`, password `12345678`, `192.168.69.1`
+  - Wi-Fi AP: SSID `4G-WIFI-XXXX` (last 4 hex digits of `wlan0` MAC, e.g. `4G-WIFI-C630`), password `12345678`, `192.168.69.1`; hostname is also `4G-WIFI-XXXX`
   - USB: `usb0` = `192.168.68.1`
 - Login: user `root`, password `1313144`
 - The root filesystem is resized automatically on first boot. To do it manually:

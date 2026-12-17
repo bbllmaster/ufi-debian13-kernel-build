@@ -36,6 +36,7 @@ sudo chown -R root:root "$ROOT"
 # 可执行位
 for f in usr/sbin/openstick-expanddisk-startup.sh usr/sbin/sim-active.sh \
          usr/sbin/openstick-sim-changer.sh usr/sbin/linux-usb-gadget \
+         usr/sbin/ufi-wifi-identity.sh \
          usr/local/bin/restart-gc.sh usr/local/bin/usb-role usr/bin/gc etc/rc.local \
          etc/kernel/postinst.d/zz-repack-bootimg usr/lib/ufi/repack-bootimg.py \
          usr/lib/ufi/adbd-usb-gadget; do
@@ -101,7 +102,7 @@ rm -f /etc/systemd/system/multi-user.target.wants/linux-adbd-utils.service \
       /etc/systemd/system/multi-user.target.wants/dnsmasq.service
 for s in ssh NetworkManager ModemManager dhcpcd wpa_supplicant qrtr-ns rmtfs \
          adbd rc-local sim-active openstick-expanddisk-startup \
-         ufi-ssh-keygen serial-getty@ttyMSM0; do
+         ufi-wifi-identity ufi-ssh-keygen serial-getty@ttyMSM0; do
   systemctl enable "$s" >/dev/null 2>&1 || true
 done
 
