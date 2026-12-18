@@ -19,6 +19,9 @@ dhcpcd5
 netfilter-persistent
 iptables
 iproute2
+net-tools
+cifs-utils
+nfs-common
 sudo
 curl
 ca-certificates

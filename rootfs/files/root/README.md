@@ -72,6 +72,35 @@ nmcli -f 802-11-wireless.powersave connection show "<WiFi连接名>"   # 应为 
 另外 `wcn36xx: ERROR hal_delete_sta_self response failed err=7` 是停用/重连 WiFi 时 `wcn36xx_remove_interface()`
 删 STA 时固件返回的状态码，驱动忽略返回值，属无害日志。
 
+## 挂载 SMB(samba) / NFS
+
+内核已内置：`cifs`（SMB2/3 客户端）、`smb3`、`nfs`/`nfs4`、`nfsd`、`smb-server`(ksmbd)（`cat /proc/filesystems` 可见）。
+rootfs 已预装 `cifs-utils`（`mount.cifs`）、`nfs-common`（`mount.nfs`）、`net-tools`（`ifconfig`/`route`/`netstat` 等）。
+
+挂载 Samba（SMB）：
+
+```bash
+mkdir -p /mnt/smb
+mount -t cifs //192.168.1.100/share /mnt/smb -o username=user,password=pass,vers=3.0,iocharset=utf8
+# 匿名/guest: -o guest,vers=3.0,iocharset=utf8
+# 卸载: umount /mnt/smb
+```
+
+挂载 NFS：
+
+```bash
+mkdir -p /mnt/nfs
+mount -t nfs 192.168.1.100:/export /mnt/nfs -o vers=3,nolock
+# 卸载: umount /mnt/nfs
+```
+
+写进 `/etc/fstab`（加 `_netdev` 等网络就绪后再挂）：
+
+```
+//192.168.1.100/share  /mnt/smb  cifs  username=user,password=pass,vers=3.0,iocharset=utf8,_netdev  0 0
+192.168.1.100:/export /mnt/nfs  nfs   vers=3,nolock,_netdev  0 0
+```
+
 ## 本系统特有脚本
 
 ### USB 角色切换（host / device）
