@@ -1,0 +1,109 @@
+# UFI Debian 13 系统使用说明
+
+本文件在构建 rootfs 时由 `rootfs/build-rootfs.sh` 放到 `/root/README.md`。
+
+## 基本信息
+
+- 系统：Debian 13 (trixie) arm64
+- 内核：`7.0.0-bl-compile`（镜像构建信息见 `/etc/ufi-image`）
+- 登录：`root` / `1313144`（SSH、串口 `ttyMSM0`）
+- 首次开机自动完成：
+  - `openstick-expanddisk-startup.service`：把根分区扩展到 GPT 定义的最大容量（`resize2fs`）
+  - `ufi-ssh-keygen.service`：生成 SSH 主机密钥
+  - `ufi-wifi-identity.service`：用 wlan0 MAC 后 4 位生成唯一主机名和热点 SSID（如 `4G-WIFI-C630`）
+
+## 网络
+
+| 接口 | 默认配置 |
+|---|---|
+| wlan0 | AP 热点，NetworkManager 连接名 `WIFI`，SSID `4G-WIFI-<MAC后4位>`，`192.168.69.1/24`（NM 自带 dnsmasq 分配 192.168.69.10–254） |
+| usb0 | USB RNDIS gadget，`192.168.68.1/24` |
+| ADB | USB gadget `18d1:4ee7`，serial `0123456789` |
+
+- 查看连接：`nmcli -f NAME,TYPE,DEVICE,ACTIVE,AUTOCONNECT connection show`
+- 默认热点配置文件：`/etc/NetworkManager/system-connections/WIFI.nmconnection`（`mode=ap`；`pmf=1` 不能删，否则 wpa_supplicant AP 模式报 `key setting validation failed`）
+
+### 切换 WiFi：热点(AP) → 客户端(STA)
+
+默认是热点模式（`WIFI`，AP 占用 wlan0）。AP 运行时不能扫描，直接在 nmtui 里选 AP 会报：
+
+```
+Could not activate connection: The access point /org/freedesktop/NetworkManager/AccessPoint/xx was not in the scan list.
+```
+
+先停热点、重新扫描，再连接：
+
+```bash
+nmcli connection down WIFI                                # 停掉热点
+nmcli connection modify WIFI connection.autoconnect no     # 可选：禁止热点开机自启
+nmcli device wifi rescan && sleep 2
+nmcli device wifi list
+nmcli device wifi connect "<SSID>" password "<密码>" ifname wlan0
+```
+
+用 nmtui 也一样：先执行前两步（down WIFI + rescan），再进 nmtui → Activate a connection（列表已经是新的，或按 `<Rescan>`）。
+
+恢复热点：
+
+```bash
+nmcli connection modify WIFI connection.autoconnect yes
+nmcli connection up WIFI
+```
+
+排查：
+
+- `nmcli radio wifi` 若为 disabled → `nmcli radio wifi on`
+- `iw dev wlan0 info | grep type` → down WIFI 后应为 `managed`
+- 仍报 scan list：`nmcli device disconnect wlan0; nmcli device wifi rescan; sleep 2; nmcli device wifi list` 后再试
+- 想开机直连 WiFi：保持 `WIFI` 的 `autoconnect no`；新建的 WiFi 连接默认 `autoconnect yes`（可用 `connection.autoconnect-priority` 调优先级）
+
+## 本系统特有脚本
+
+### USB 角色切换（host / device）
+
+`/usr/local/bin/usb-role [get|host|device|none]`（缺省 `get`）
+
+- 优先用 `usb_role_switch`：`/sys/class/usb_role/ci_hdrc.0-role-switch/role`；旧 DT 回退 `/sys/class/udc/ci_hdrc.0/device/driver/ci_hdrc.0/role`
+- `usb-role get` → 查询当前角色（`host` / `device` / `none`）
+- `usb-role host` → USB host 模式（U 盘、键鼠、USB 网卡等）
+- `usb-role device` → gadget 模式（ADB + RNDIS）
+- 注意：手动切换是临时的，下次插拔线缆会按 extcon 重新判定角色；此时 `usb0` 也会随之 DOWN/UP
+
+相关：
+
+- `/usr/local/bin/restart-gc.sh` + `/etc/udev/rules.d/99-hotplug-restart-gc.rules`：extcon USB 拔出事件触发；角色为 device 时 `systemctl restart adbd`
+- `/usr/lib/android-sdk/platform-tools/adbd-usb-gadget setup|activate|reset`：`adbd.service` 使用的 gadget 配置（ADB ffs + RNDIS，`18d1:4ee7`）
+- `/usr/sbin/linux-usb-gadget setup|reset` + `/usr/bin/gc`：旧的 gadget 配置脚本（`gc -a rndis`、`gc -a ffs`、`gc -e`、`gc -c`）；`linux-adbd-utils.service` 已禁用（与 `adbd.service` 抢同一个 `g1` gadget），仅作回退
+
+### 其他系统脚本
+
+- `/usr/sbin/ufi-wifi-identity.sh`（`ufi-wifi-identity.service`）—— 根据 wlan0 MAC 后 4 位生成唯一 hostname / 热点 SSID `4G-WIFI-XXXX`（同步改 `/etc/hostname`、`/etc/hosts`、`WIFI.nmconnection` 的 `ssid`）
+- `/usr/sbin/sim-active.sh`（`sim-active.service`）—— 开机约 25s 后按机型（uz801/jz02v10/gexing-sp970）用 `qmicli` 配 APN / 激活 SIM
+- `/usr/sbin/openstick-sim-changer.sh` —— 通过 `/sys/class/leds/sim*` 的 `brightness` 选择 SIM（`SIM_ENABLED` 环境变量，默认 `sim0`），并重载 `qcom-q6v5-mss`、`rmtfs`、ModemManager
+- `/usr/sbin/openstick-expanddisk-startup.sh`（`openstick-expanddisk-startup.service`）—— 首次开机 `resize2fs /`（手动等效：`resize2fs /dev/disk/by-partlabel/rootfs`）
+- LED：`/sys/class/leds/` 下 `red:power`、`green:wlan`、`blue:wan`、`sim:sel`（读写 `brightness`，0/1）
+- `/etc/ufi-image`：镜像构建信息（image / built_utc / debian / kernel）
+
+### 内核升级（deb）
+
+```bash
+dpkg -i linux-image-7.0.0-bl-compile_*.deb linux-headers-7.0.0-bl-compile_*.deb
+reboot
+```
+
+安装 `linux-image` 时 dpkg 会触发 `/etc/kernel/postinst.d/zz-repack-bootimg`：
+用「新内核 + 当前 boot 分区里的 dtb（保留板型/超频/gps-modem 变体）+ 新 initrd」重新打包并写回 boot 分区（`/dev/disk/by-partlabel/boot`，内部调用 `/usr/lib/ufi/repack-bootimg.py <boot分区> <内核> <initrd>`）。
+
+可单独执行：
+
+```bash
+update-initramfs -c -k 7.0.0-bl-compile
+/usr/lib/ufi/repack-bootimg.py /dev/disk/by-partlabel/boot \
+  /boot/vmlinuz-7.0.0-bl-compile /boot/initrd.img-7.0.0-bl-compile
+```
+
+### 服务说明
+
+- `dnsmasq.service` 已禁用（NetworkManager 自带 dnsmasq 处理热点/usb0 的 DHCP 与 53 端口）
+- `linux-adbd-utils.service` 已禁用，USB gadget 由 `adbd.service` 负责
+- 其余启用项：`ssh`、`NetworkManager`、`ModemManager`、`dhcpcd`、`wpa_supplicant`、`qrtr-ns`、`rmtfs`、`adbd`、`rc-local`、`sim-active`、`openstick-expanddisk-startup`、`ufi-wifi-identity`、`ufi-ssh-keygen`、`serial-getty@ttyMSM0`

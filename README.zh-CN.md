@@ -139,6 +139,7 @@ sudo KERNEL_REF=wip/msm8916/7.0 \
 
 [`rootfs/files/`](rootfs/files) 下的文件会覆盖到刚引导完成的 rootfs 上：
 
+- `root/README.md` —— 打包进镜像 `/root/README.md` 的系统使用说明（WiFi 热点↔客户端切换、`usb-role` 等本系统脚本用法）
 - `openstick-expanddisk-startup.{service,sh}` —— 首次启动时扩展根文件系统
 - `sim-active.service`, `sim-active.sh`, `openstick-sim-changer.sh` —— SIM 卡激活/选择
 - `usr/lib/ufi/adbd-usb-gadget`（覆盖包内同名脚本）、`adbd.service` —— 单个 configfs gadget 同时提供 ADB + RNDIS。旧的 `linux-adbd-utils.service` 竞争同一个 `g1` gadget，已禁用；其脚本 `usr/sbin/linux-usb-gadget` + `usr/bin/gc` 保留为修复后的回退（`adbd &`，不是 `adbd -D`）。

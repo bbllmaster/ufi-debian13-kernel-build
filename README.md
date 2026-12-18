@@ -159,6 +159,7 @@ installed inside the `debootstrap` chroot.
 
 Files under [`rootfs/files/`](rootfs/files) are copied over the freshly bootstrapped rootfs:
 
+- `root/README.md` — system usage notes installed as `/root/README.md` (WiFi hotspot↔client switching, `usb-role` and other system-specific scripts)
 - `openstick-expanddisk-startup.{service,sh}` — resize the root filesystem on first boot
 - `sim-active.service`, `sim-active.sh`, `openstick-sim-changer.sh` — SIM activation/selection
 - `usr/lib/ufi/adbd-usb-gadget` (installed over the package copy), `adbd.service` — USB gadget (ADB + RNDIS) in a single configfs gadget. `linux-adbd-utils.service` is disabled because it competes for the same `g1` gadget; its helper `usr/sbin/linux-usb-gadget` + `usr/bin/gc` are kept as a fixed fallback (`adbd &`, not `adbd -D`).

@@ -44,6 +44,9 @@ for f in usr/sbin/openstick-expanddisk-startup.sh usr/sbin/sim-active.sh \
 done
 # NM 连接权限
 sudo chmod 600 "$ROOT"/etc/NetworkManager/system-connections/*.nmconnection 2>/dev/null || true
+# /root 系统说明：目录仅 root 可进，说明 644
+[ -f "$ROOT/root/README.md" ] && sudo chmod 644 "$ROOT/root/README.md"
+sudo chmod 700 "$ROOT/root"
 
 sudo mkdir -p "$ROOT/dev/pts"
 sudo mount --bind /dev "$ROOT/dev"
