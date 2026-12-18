@@ -121,8 +121,10 @@ journalctl -t usb-host-delayed
 
 ### 温度/频率监控与烤机
 
-- `/usr/local/bin/ufi-monitor [-i 间隔秒(默认2)] [-n 刷新次数(0=一直)]`
-  实时显示：各核 `scaling_cur_freq`、各 `thermal_zone` 温度（modem / camera / gpu / cpu0-1 / cpu2-3 / pm8916）、governor、`scaling_max_freq`、loadavg、cooling state。终端下自动清屏刷新。
+- `/usr/local/bin/ufi-monitor` — 查看 CPU 温度 / 频率 / 负载
+  - 无参数：打印一次；`-w [秒]`：持续刷新（默认 2 秒，Ctrl-C 退出）；`-w 1 -n 5` 或 `-i 1 -n 5`：刷新 1s 共 5 次
+  - 显示各 `thermal_zone` 温度（CPU / GPU / Modem / Camera / PMIC）、各核 `scaling_cur_freq`/governor/min-max、可用档位、loadavg、cooling state
+  - 终端下 watch 模式用备用屏幕 + 光标归位原地重写（不整屏 clear，不闪）
 - `/usr/local/bin/ufi-stress [-t 秒(默认120)] [-g governor(默认 performance)] [-s 采样秒(默认2)] [-o 输出.csv]`
   全核 `yes > /dev/null` 满载烤机：定时打印各核频率与温度（可 `-o` 写 CSV），结束或 Ctrl-C 时自动杀负载并恢复原 governor；最后输出汇总（每核 min/max/avg 频率、各热区最高温、是否降频；最低频率低于 `scaling_max_freq` 98% 判为降频，退出码 1）。
 
