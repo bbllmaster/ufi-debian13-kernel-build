@@ -1,0 +1,134 @@
+#!/bin/bash
+# ufi-stress — 烤机测试：全核满载 + 定时采样频率/温度 + 汇总是否降频
+# 用法: ufi-stress [-t 秒(默认120)] [-g governor(默认 performance)] [-s 采样秒(默认2)] [-o out.csv]
+# 结束时恢复原来的 governor（即使 Ctrl-C / 被杀也会 restore）
+
+DUR=120
+GOV=performance
+SAMPLE=2
+OUT=""
+
+usage() {
+	echo "用法: ufi-stress [-t 秒(默认120)] [-g governor(默认 performance)] [-s 采样秒(默认2)] [-o 输出.csv]"
+}
+
+while getopts ":t:g:s:o:h" opt; do
+	case "$opt" in
+		t) DUR="$OPTARG" ;;
+		g) GOV="$OPTARG" ;;
+		s) SAMPLE="$OPTARG" ;;
+		o) OUT="$OPTARG" ;;
+		*) usage; exit 1 ;;
+	esac
+done
+
+NCPU=$(nproc)
+ORIG_GOV=""
+PIDS=""
+
+restore() {
+	[ -n "$PIDS" ] && kill $PIDS 2>/dev/null
+	wait 2>/dev/null
+	PIDS=""
+	if [ -n "$ORIG_GOV" ]; then
+		for g in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+			echo "$ORIG_GOV" > "$g" 2>/dev/null
+		done
+	fi
+}
+trap restore EXIT INT TERM
+
+# 记录原 governor 并切到测试 governor
+for g in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_governor; do
+	[ -n "$ORIG_GOV" ] || ORIG_GOV=$(cat "$g" 2>/dev/null)
+	echo "$GOV" > "$g" 2>/dev/null
+done
+sleep 1
+
+ZONES=""
+for z in /sys/class/thermal/thermal_zone*; do
+	[ -r "$z/type" ] && ZONES="$ZONES $z"
+done
+
+# 启动负载
+for i in $(seq 1 "$NCPU"); do
+	yes > /dev/null &
+	PIDS="$PIDS $!"
+done
+
+# CSV 表头
+HDR="t_epoch,gov,maxfreq"
+for ((i = 0; i < NCPU; i++)); do HDR="$HDR,cpu$i"; done
+for z in $ZONES; do HDR="$HDR,$(tr -d ' ' < "$z/type")"; done
+HDR="$HDR,load1"
+if [ -n "$OUT" ]; then
+	echo "$HDR" > "$OUT"
+fi
+
+declare -a FMIN FMAX FSUM FCNT
+declare -A TMAX
+for ((i = 0; i < NCPU; i++)); do
+	FMIN[$i]=99999999
+	FMAX[$i]=0
+	FSUM[$i]=0
+	FCNT[$i]=0
+done
+for z in $ZONES; do TMAX[$z]=0; done
+POLMAX=0
+
+first=$(date +%s)
+end=$((first + DUR))
+echo "烤机开始: ${NCPU} x yes, ${DUR}s, governor=${GOV}, 采样每 ${SAMPLE}s"
+echo "时间(s)  cpu(MHz)                         温度(°C)"
+
+while [ "$(date +%s)" -lt "$end" ]; do
+	ts=$(date +%s)
+	gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)
+	maxf=$(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 2>/dev/null)
+	[ -n "$maxf" ] && [ "$maxf" -gt "$POLMAX" ] && POLMAX=$maxf
+	line="$ts,$gov,$maxf"
+	freqs=""
+	for ((i = 0; i < NCPU; i++)); do
+		v=$(cat "/sys/devices/system/cpu/cpu$i/cpufreq/scaling_cur_freq" 2>/dev/null)
+		[ -z "$v" ] && v=0
+		line="$line,$v"
+		[ "$v" -lt "${FMIN[$i]}" ] && FMIN[$i]=$v
+		[ "$v" -gt "${FMAX[$i]}" ] && FMAX[$i]=$v
+		FSUM[$i]=$((FSUM[$i] + v))
+		FCNT[$i]=$((FCNT[$i] + 1))
+		freqs="$freqs $((v / 1000))"
+	done
+	temps=""
+	for z in $ZONES; do
+		t=$(cat "$z/temp" 2>/dev/null)
+		[ -z "$t" ] && t=0
+		line="$line,$t"
+		[ "$t" -gt "${TMAX[$z]}" ] && TMAX[$z]=$t
+		temps="$temps $(cat "$z/type")=$(awk -v t="$t" 'BEGIN { printf "%.1f", t / 1000 }')"
+	done
+	la=$(cut -d' ' -f1 /proc/loadavg)
+	line="$line,$la"
+	[ -n "$OUT" ] && echo "$line" >> "$OUT"
+	printf '%6ss  %-32s %s\n' "$((ts - first))" "$freqs" "$temps"
+	sleep "$SAMPLE"
+done
+
+echo "===== 汇总 (${DUR}s, ${NCPU} 核, governor=${GOV}) ====="
+throttled=0
+for ((i = 0; i < NCPU; i++)); do
+	avg=0
+	[ "${FCNT[$i]}" -gt 0 ] && avg=$((FSUM[$i] / FCNT[$i]))
+	printf 'cpu%d: min=%s max=%s avg=%s MHz\n' "$i" "$((FMIN[$i] / 1000))" "$((FMAX[$i] / 1000))" "$((avg / 1000))"
+	if [ "$POLMAX" -gt 0 ] && [ "${FMIN[$i]}" -lt "$((POLMAX * 98 / 100))" ]; then
+		throttled=1
+	fi
+done
+for z in $ZONES; do
+	printf '%s: max=%.1f °C\n' "$(cat "$z/type")" "$(awk -v t="${TMAX[$z]}" 'BEGIN { print t / 1000 }')"
+done
+if [ "$throttled" = 1 ]; then
+	echo "结果: 出现降频（最低频率 < scaling_max_freq 的 98%）"
+	exit 1
+else
+	echo "结果: 无降频 (OK)"
+fi

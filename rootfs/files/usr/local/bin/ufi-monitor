@@ -1,0 +1,61 @@
+#!/bin/bash
+# ufi-monitor — 实时查看 CPU 频率 / 温度 / 负载
+# 用法: ufi-monitor [-i 刷新间隔秒(默认2)] [-n 刷新次数(0=一直)]
+
+INTERVAL=2
+COUNT=0
+
+usage() {
+	echo "用法: ufi-monitor [-i 刷新间隔秒(默认2)] [-n 刷新次数(0=一直)]"
+}
+
+while getopts ":i:n:h" opt; do
+	case "$opt" in
+		i) INTERVAL="$OPTARG" ;;
+		n) COUNT="$OPTARG" ;;
+		*) usage; exit 1 ;;
+	esac
+done
+
+TTY=0
+[ -t 1 ] && TTY=1
+
+zone_temp() {
+	local t
+	t=$(cat "$1/temp" 2>/dev/null) || return 0
+	awk -v t="$t" 'BEGIN { printf "%.1f", t / 1000 }'
+}
+
+iter=0
+while :; do
+	iter=$((iter + 1))
+	[ "$TTY" = 1 ] && printf '\033[H\033[2J'
+	echo "========== UFI 实时监控  $(date '+%Y-%m-%d %H:%M:%S')  (${INTERVAL}s) =========="
+
+	gov=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null)
+	maxf=$(cat /sys/devices/system/cpu/cpufreq/policy0/scaling_max_freq 2>/dev/null)
+	echo "governor: ${gov:-?}    scaling_max_freq: ${maxf:-?} kHz"
+
+	printf 'freq(MHz):'
+	for f in /sys/devices/system/cpu/cpu[0-9]*/cpufreq/scaling_cur_freq; do
+		[ -r "$f" ] || continue
+		c="${f#/sys/devices/system/cpu/cpu}"
+		c="${c%%/*}"
+		v=$(cat "$f" 2>/dev/null)
+		printf '  cpu%s=%s' "$c" "$((v / 1000))"
+	done
+	echo
+
+	printf 'temp(°C): '
+	for z in /sys/class/thermal/thermal_zone*; do
+		[ -r "$z/type" ] || continue
+		printf '%s=%s  ' "$(cat "$z/type")" "$(zone_temp "$z")"
+	done
+	echo
+
+	cool=$(cat /sys/class/thermal/cooling_device0/cur_state 2>/dev/null)
+	echo "loadavg: $(cut -d' ' -f1-3 /proc/loadavg)    cooling_state: ${cool:-?}"
+
+	[ "$COUNT" -gt 0 ] && [ "$iter" -ge "$COUNT" ] && break
+	sleep "$INTERVAL"
+done

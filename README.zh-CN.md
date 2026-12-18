@@ -144,6 +144,7 @@ sudo KERNEL_REF=wip/msm8916/7.0 \
 - `sim-active.service`, `sim-active.sh`, `openstick-sim-changer.sh` —— SIM 卡激活/选择
 - `usr/lib/ufi/adbd-usb-gadget`（覆盖包内同名脚本）、`adbd.service` —— 单个 configfs gadget 同时提供 ADB + RNDIS。旧的 `linux-adbd-utils.service` 竞争同一个 `g1` gadget，已禁用；其脚本 `usr/sbin/linux-usb-gadget` + `usr/bin/gc` 保留为修复后的回退（`adbd &`，不是 `adbd -D`）。
 - `usr/local/bin/restart-gc.sh`, `usr/local/bin/usb-role`, `rc-local.service`, `/etc/rc.local`
+- `usr/local/bin/ufi-monitor`（实时频率/温度监控）、`usr/local/bin/ufi-stress`（全核满载烤机+降频判定，自动恢复 governor）
 - 网络管理器连接：`WIFI`（AP，必须带 `pmf=1`，否则 wpa_supplicant AP 模式报 `key setting validation failed`）、`usb`、`modem`
 - `ufi-ssh-keygen.service` —— 首次启动时为每台设备生成 SSH 主机密钥
 

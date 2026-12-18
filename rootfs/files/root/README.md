@@ -84,6 +84,13 @@ nmcli connection up WIFI
 - LED：`/sys/class/leds/` 下 `red:power`、`green:wlan`、`blue:wan`、`sim:sel`（读写 `brightness`，0/1）
 - `/etc/ufi-image`：镜像构建信息（image / built_utc / debian / kernel）
 
+### 温度/频率监控与烤机
+
+- `/usr/local/bin/ufi-monitor [-i 间隔秒(默认2)] [-n 刷新次数(0=一直)]`
+  实时显示：各核 `scaling_cur_freq`、各 `thermal_zone` 温度（modem / camera / gpu / cpu0-1 / cpu2-3 / pm8916）、governor、`scaling_max_freq`、loadavg、cooling state。终端下自动清屏刷新。
+- `/usr/local/bin/ufi-stress [-t 秒(默认120)] [-g governor(默认 performance)] [-s 采样秒(默认2)] [-o 输出.csv]`
+  全核 `yes > /dev/null` 满载烤机：定时打印各核频率与温度（可 `-o` 写 CSV），结束或 Ctrl-C 时自动杀负载并恢复原 governor；最后输出汇总（每核 min/max/avg 频率、各热区最高温、是否降频；最低频率低于 `scaling_max_freq` 98% 判为降频，退出码 1）。
+
 ### 内核升级（deb）
 
 ```bash

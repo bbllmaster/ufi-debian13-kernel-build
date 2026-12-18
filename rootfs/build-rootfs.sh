@@ -38,6 +38,7 @@ for f in usr/sbin/openstick-expanddisk-startup.sh usr/sbin/sim-active.sh \
          usr/sbin/openstick-sim-changer.sh usr/sbin/linux-usb-gadget \
          usr/sbin/ufi-wifi-identity.sh \
          usr/local/bin/restart-gc.sh usr/local/bin/usb-role usr/bin/gc etc/rc.local \
+         usr/local/bin/ufi-monitor usr/local/bin/ufi-stress \
          etc/kernel/postinst.d/zz-repack-bootimg usr/lib/ufi/repack-bootimg.py \
          usr/lib/ufi/adbd-usb-gadget; do
   [ -f "$ROOT/$f" ] && sudo chmod 755 "$ROOT/$f"
