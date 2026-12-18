@@ -1,0 +1,16 @@
+#!/bin/sh
+# usb-host-delayed — 开机延迟一段时间后把 USB 切到 host 模式（可选，镜像默认不启用）
+# 用法: usb-host-delayed [延迟秒数]   默认 60 秒，也可用环境变量 USB_HOST_DELAY 覆盖
+# 启用: systemctl enable --now usb-host-delayed.service
+# 禁用: systemctl disable --now usb-host-delayed.service
+
+DELAY="${1:-${USB_HOST_DELAY:-60}}"
+
+sleep "$DELAY"
+
+if /usr/local/bin/usb-role host; then
+	logger -t usb-host-delayed "USB role switched to host after ${DELAY}s"
+else
+	logger -t usb-host-delayed "failed to switch USB role to host after ${DELAY}s"
+	exit 1
+fi

@@ -1,0 +1,13 @@
+[Unit]
+Description=Switch USB to host mode after a delay (optional, disabled by default)
+Documentation=file:/root/README.md
+After=adbd.service
+
+[Service]
+Type=oneshot
+Environment=USB_HOST_DELAY=60
+ExecStart=/usr/local/bin/usb-host-delayed
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target

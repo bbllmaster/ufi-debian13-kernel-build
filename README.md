@@ -165,6 +165,7 @@ Files under [`rootfs/files/`](rootfs/files) are copied over the freshly bootstra
 - `usr/lib/ufi/adbd-usb-gadget` (installed over the package copy), `adbd.service` — USB gadget (ADB + RNDIS) in a single configfs gadget. `linux-adbd-utils.service` is disabled because it competes for the same `g1` gadget; its helper `usr/sbin/linux-usb-gadget` + `usr/bin/gc` are kept as a fixed fallback (`adbd &`, not `adbd -D`).
 - `usr/local/bin/restart-gc.sh`, `usr/local/bin/usb-role`, `rc-local.service`, `/etc/rc.local`
 - `usr/local/bin/ufi-monitor` (live CPU freq/temp monitor), `usr/local/bin/ufi-stress` (all-core burn-in with throttle detection; restores governor)
+- `usr/local/bin/usb-host-delayed` + `usr/lib/systemd/system/usb-host-delayed.service` — optional "switch USB to host 60s after boot" service, disabled by default (see `/root/README.md`)
 - NetworkManager connections: `WIFI` (AP, `pmf=1` is required or wpa_supplicant AP mode fails with `key setting validation failed`), `usb`, `modem`
 - `etc/NetworkManager/conf.d/10-wifi-powersave.conf`: global default `wifi.powersave=2` (disables wcn36xx power save, which otherwise causes ~100ms RTT jitter)
 - `ufi-ssh-keygen.service` — generate per-device SSH host keys on first boot

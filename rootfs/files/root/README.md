@@ -90,6 +90,26 @@ nmcli -f 802-11-wireless.powersave connection show "<WiFi连接名>"   # 应为 
 - `/usr/lib/android-sdk/platform-tools/adbd-usb-gadget setup|activate|reset`：`adbd.service` 使用的 gadget 配置（ADB ffs + RNDIS，`18d1:4ee7`）
 - `/usr/sbin/linux-usb-gadget setup|reset` + `/usr/bin/gc`：旧的 gadget 配置脚本（`gc -a rndis`、`gc -a ffs`、`gc -e`、`gc -c`）；`linux-adbd-utils.service` 已禁用（与 `adbd.service` 抢同一个 `g1` gadget），仅作回退
 
+#### 可选：开机延迟 1 分钟后自动切 USB host（默认不启用）
+
+为了插 U 盘/键鼠/USB 网卡，可以让系统启动 60 秒后自动把 USB 从 gadget（ADB+RNDIS）切成 host。
+镜像里已带好，但**默认不启用**，需要用户自己开：
+
+```bash
+# 启用（下次开机生效，并立即开始倒计时）
+systemctl enable --now usb-host-delayed.service
+# 停用
+systemctl disable --now usb-host-delayed.service
+# 查看状态/日志
+systemctl status usb-host-delayed.service
+journalctl -t usb-host-delayed
+```
+
+- 脚本：`/usr/local/bin/usb-host-delayed [延迟秒数]`（默认 60s，环境变量 `USB_HOST_DELAY` 可覆盖）→ 到时执行 `usb-role host`
+- 文件：`/usr/lib/systemd/system/usb-host-delayed.service`（`Type=oneshot`，`After=adbd.service`，`Environment=USB_HOST_DELAY=60`）
+- 改延迟时间：`systemctl edit usb-host-delayed` 里覆盖 `Environment=USB_HOST_DELAY=120`（或直接改 unit）
+- 注意：切到 host 后 `usb0`/ADB/RNDIS 会断开；想回到 gadget 模式执行 `usb-role device` 或重新插拔（或 `systemctl disable --now usb-host-delayed` 后重启）
+
 ### 其他系统脚本
 
 - `/usr/sbin/ufi-wifi-identity.sh`（`ufi-wifi-identity.service`）—— 根据 wlan0 MAC 后 4 位生成唯一 hostname / 热点 SSID `4G-WIFI-XXXX`（同步改 `/etc/hostname`、`/etc/hosts`、`WIFI.nmconnection` 的 `ssid`）
