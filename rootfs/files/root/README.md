@@ -57,6 +57,21 @@ nmcli connection up WIFI
 - 仍报 scan list：`nmcli device disconnect wlan0; nmcli device wifi rescan; sleep 2; nmcli device wifi list` 后再试
 - 想开机直连 WiFi：保持 `WIFI` 的 `autoconnect no`；新建的 WiFi 连接默认 `autoconnect yes`（可用 `connection.autoconnect-priority` 调优先级）
 
+### WiFi 客户端下延迟大 / SSH 卡顿
+
+wcn36xx 的 802.11 省电（power save）会导致严重的延迟抖动（实测 RTT 平均 ~100ms、尖峰 300ms+；关闭后 ~2–3ms）。
+镜像已通过 `/etc/NetworkManager/conf.d/10-wifi-powersave.conf` 把默认值设为 `wifi.powersave=2`（disable）；
+如果某条连接没生效或有旧连接，可以单独改：
+
+```bash
+nmcli connection modify "<WiFi连接名>" wifi.powersave 2
+nmcli connection up "<WiFi连接名>"
+nmcli -f 802-11-wireless.powersave connection show "<WiFi连接名>"   # 应为 2 (disable)
+```
+
+另外 `wcn36xx: ERROR hal_delete_sta_self response failed err=7` 是停用/重连 WiFi 时 `wcn36xx_remove_interface()`
+删 STA 时固件返回的状态码，驱动忽略返回值，属无害日志。
+
 ## 本系统特有脚本
 
 ### USB 角色切换（host / device）
@@ -112,5 +127,6 @@ update-initramfs -c -k 7.0.0-bl-compile
 ### 服务说明
 
 - `dnsmasq.service` 已禁用（NetworkManager 自带 dnsmasq 处理热点/usb0 的 DHCP 与 53 端口）
+- `dhcpcd.service` 已禁用（否则与 NetworkManager 抢 DHCP，wlan0 会拿两个 IP/两条默认路由），DHCP 统一由 NM 负责
 - `linux-adbd-utils.service` 已禁用，USB gadget 由 `adbd.service` 负责
-- 其余启用项：`ssh`、`NetworkManager`、`ModemManager`、`dhcpcd`、`wpa_supplicant`、`qrtr-ns`、`rmtfs`、`adbd`、`rc-local`、`sim-active`、`openstick-expanddisk-startup`、`ufi-wifi-identity`、`ufi-ssh-keygen`、`serial-getty@ttyMSM0`
+- 其余启用项：`ssh`、`NetworkManager`、`ModemManager`、`wpa_supplicant`、`qrtr-ns`、`rmtfs`、`adbd`、`rc-local`、`sim-active`、`openstick-expanddisk-startup`、`ufi-wifi-identity`、`ufi-ssh-keygen`、`serial-getty@ttyMSM0`

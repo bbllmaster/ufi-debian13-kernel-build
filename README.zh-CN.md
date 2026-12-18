@@ -146,9 +146,10 @@ sudo KERNEL_REF=wip/msm8916/7.0 \
 - `usr/local/bin/restart-gc.sh`, `usr/local/bin/usb-role`, `rc-local.service`, `/etc/rc.local`
 - `usr/local/bin/ufi-monitor`（实时频率/温度监控）、`usr/local/bin/ufi-stress`（全核满载烤机+降频判定，自动恢复 governor）
 - 网络管理器连接：`WIFI`（AP，必须带 `pmf=1`，否则 wpa_supplicant AP 模式报 `key setting validation failed`）、`usb`、`modem`
+- `etc/NetworkManager/conf.d/10-wifi-powersave.conf`：全局默认 `wifi.powersave=2`（关 wcn36xx 省电，否则 WiFi 客户端 RTT 抖动 ~100ms）
 - `ufi-ssh-keygen.service` —— 首次启动时为每台设备生成 SSH 主机密钥
 
-> rootfs 注意：`dnsmasq.service` 已禁用（NetworkManager 会自带 dnsmasq 占用 53 端口）；新版 `adbd` 不认 `-D` 参数，启动 gadget 时必须用不带参数的 `adbd &` 或改由 `adbd.service` 管理。
+> rootfs 注意：`dnsmasq.service` 已禁用（NetworkManager 会自带 dnsmasq 占用 53 端口）；`dhcpcd.service` 已禁用（与 NetworkManager 抢 DHCP，wlan0 会出现双 IP）；新版 `adbd` 不认 `-D` 参数，启动 gadget 时必须用不带参数的 `adbd &` 或改由 `adbd.service` 管理。
 
 ### 启动变体与设备树
 

@@ -100,11 +100,13 @@ install -m 755 /usr/lib/ufi/adbd-usb-gadget /usr/lib/android-sdk/platform-tools/
 
 # 启用服务（按原 rootfs 的 wants）
 # adbd.service 负责 USB gadget（ADB + RNDIS）；旧的 linux-adbd-utils.service 会抢占同一 gadget，禁用；
-# dnsmasq.service 与 NetworkManager 自带 dnsmasq 抢 53 端口，禁用。
-systemctl disable linux-adbd-utils dnsmasq >/dev/null 2>&1 || true
+# dnsmasq.service 与 NetworkManager 自带 dnsmasq 抢 53 端口，禁用；
+# dhcpcd 与 NetworkManager 抢着做 DHCP（wlan0 会拿到两个地址/两条默认路由），禁用，统一由 NM 管理。
+systemctl disable linux-adbd-utils dnsmasq dhcpcd >/dev/null 2>&1 || true
 rm -f /etc/systemd/system/multi-user.target.wants/linux-adbd-utils.service \
-      /etc/systemd/system/multi-user.target.wants/dnsmasq.service
-for s in ssh NetworkManager ModemManager dhcpcd wpa_supplicant qrtr-ns rmtfs \
+      /etc/systemd/system/multi-user.target.wants/dnsmasq.service \
+      /etc/systemd/system/multi-user.target.wants/dhcpcd.service
+for s in ssh NetworkManager ModemManager wpa_supplicant qrtr-ns rmtfs \
          adbd rc-local sim-active openstick-expanddisk-startup \
          ufi-wifi-identity ufi-ssh-keygen serial-getty@ttyMSM0; do
   systemctl enable "$s" >/dev/null 2>&1 || true
