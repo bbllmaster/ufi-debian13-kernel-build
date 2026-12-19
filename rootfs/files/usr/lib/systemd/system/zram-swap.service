@@ -1,0 +1,13 @@
+[Unit]
+Description=zram swap (RAM/2, lzo-rle)
+After=local-fs.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+Environment=ZRAM_PERCENT=50
+ExecStart=/usr/local/bin/ufi-zram start
+ExecStop=/usr/local/bin/ufi-zram stop
+
+[Install]
+WantedBy=multi-user.target

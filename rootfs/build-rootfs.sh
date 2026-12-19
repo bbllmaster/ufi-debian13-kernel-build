@@ -39,7 +39,7 @@ for f in usr/sbin/openstick-expanddisk-startup.sh usr/sbin/sim-active.sh \
          usr/sbin/ufi-wifi-identity.sh \
          usr/local/bin/restart-gc.sh usr/local/bin/usb-role usr/bin/gc etc/rc.local \
          usr/local/bin/ufi-monitor usr/local/bin/ufi-stress \
-         usr/local/bin/usb-host-delayed \
+         usr/local/bin/usb-host-delayed usr/local/bin/ufi-zram \
          etc/kernel/postinst.d/zz-repack-bootimg usr/lib/ufi/repack-bootimg.py \
          usr/lib/ufi/adbd-usb-gadget; do
   [ -f "$ROOT/$f" ] && sudo chmod 755 "$ROOT/$f"
@@ -110,7 +110,7 @@ rm -f /etc/systemd/system/multi-user.target.wants/linux-adbd-utils.service \
       /etc/systemd/system/multi-user.target.wants/dhcpcd.service
 for s in ssh NetworkManager ModemManager wpa_supplicant qrtr-ns rmtfs \
          adbd rc-local sim-active openstick-expanddisk-startup \
-         ufi-wifi-identity ufi-ssh-keygen serial-getty@ttyMSM0; do
+         ufi-wifi-identity ufi-ssh-keygen serial-getty@ttyMSM0 zram-swap; do
   systemctl enable "$s" >/dev/null 2>&1 || true
 done
 

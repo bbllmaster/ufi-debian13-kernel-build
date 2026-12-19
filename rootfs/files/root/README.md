@@ -101,6 +101,24 @@ mount -t nfs 192.168.1.100:/export /mnt/nfs -o vers=3,nolock
 192.168.1.100:/export /mnt/nfs  nfs   vers=3,nolock,_netdev  0 0
 ```
 
+## zram swap
+
+默认开机由 `zram-swap.service` 创建 `/dev/zram0`（大小 = `MemTotal` 的 50%，2GB 机器约 980MB），压缩算法 `lzo-rle`，
+作为 swap（优先级 100），并设 `vm.swappiness=100`。
+
+```bash
+zramctl                      # 查看 zram 设备/算法/已用
+free -m                      # Swap 那行
+cat /proc/swaps
+/usr/local/bin/ufi-zram status
+systemctl status zram-swap
+```
+
+调整大小/算法：`systemctl edit zram-swap` 里改 `Environment=ZRAM_PERCENT=50`（百分比）或 `ZRAM_ALGO=lzo-rle`，
+再 `systemctl restart zram-swap`。
+关闭：`systemctl disable --now zram-swap`（会 swapoff + 重置 zram0）。
+当前内核只启用了 `lzo-rle`/`lzo` 两种 zram 压缩后端（没有 zstd/lz4）。
+
 ## 本系统特有脚本
 
 ### USB 角色切换（host / device）
